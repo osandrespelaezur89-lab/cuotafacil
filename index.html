@@ -699,6 +699,39 @@ h2{font-size:12.5px;letter-spacing:.5px;margin:20px 2px 10px}
 }
 @media print{.menu{display:none}}
 .desk-actions .primary,.desk-actions summary{white-space:nowrap}
+/* ==========================================================================
+   v20: recibo con marca, ajustes de lectura, reportes
+   ========================================================================== */
+[data-letra="g"] #app{zoom:1.12}
+[data-letra="mg"] #app{zoom:1.25}
+.hc button,.hc .btn,.hc .card,.hc .ph-list,.hc .cl-list,.hc input,.hc select,.hc textarea{border-width:1.5px}
+.hc .pill{outline:1.5px solid currentColor;outline-offset:-1.5px}
+.hc .xs,.hc .sub,.hc .cl-meta,.hc .ph-t span{font-weight:600}
+.rc-prev{margin-top:12px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#fff}
+.rc-prev img{display:block;width:100%;height:auto}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);margin-top:10px}
+.set-row b{font-size:14.5px}
+.logo-box{width:46px;height:46px;border-radius:13px;background:var(--soft,var(--okb));color:var(--acc);display:grid;place-items:center;font-weight:900;font-size:15px;overflow:hidden;flex-shrink:0}
+.logo-box img{width:100%;height:100%;object-fit:contain;background:#fff}
+button.sw{width:48px;min-width:48px;height:28px;min-height:28px;padding:0;border-radius:99px;border:0;background:var(--line);position:relative;flex-shrink:0}
+button.sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+button.sw.on{background:var(--acc)}
+button.sw.on::after{left:23px}
+.sz{display:flex;gap:6px;flex-shrink:0}
+.sz button{width:40px;min-height:38px;padding:0;border-radius:10px;font-weight:800}
+.sz button.on{border-color:var(--acc);background:var(--soft,var(--okb));color:var(--acc)}
+.kpi4{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpi4 .card{margin:0;padding:12px 14px;display:flex;flex-direction:column}
+.kpi4 > .card > span{font-size:12.5px;color:var(--sub);font-weight:600}
+.kpi4 b{font-size:21px;letter-spacing:-.3px;margin:2px 0}
+.kpi4 > .card > small{font-size:12px;color:var(--sub);font-weight:600}
+.rep-charts > .card{margin-bottom:12px}
+@media (min-width:860px){
+  .kpi4{grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  .kpi4 b{font-size:25px}
+  .rep-charts{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin-bottom:4px}
+  .rep-charts > .card{margin:0}
+}
 </style>
 </head>
 <body>
@@ -707,7 +740,7 @@ h2{font-size:12.5px;letter-spacing:.5px;margin:20px 2px 10px}
 <script>
 (function(){
 var KEY='cuotafacil_v1';
-var APP_VERSION='v19';
+var APP_VERSION='v20';
 var LIC_SECRET='CF_SCZ_36DEC315E15C';
 var LIC_GRACIA=1;
 var METODOS=['Efectivo','QR','Transferencia'];
@@ -746,7 +779,7 @@ var DEF_TPL={
   cumple:'🎂 ¡Feliz cumpleaños {nombre}! De parte de todo el equipo de {negocio} te deseamos un excelente día lleno de salud y energía. ¡Te esperamos para entrenar!',
   extrana:'¡Hola {nombre}! 💪 Te extrañamos en {negocio}. Hace {dias} días que no te vemos, ¿todo bien? Te esperamos para retomar tu rutina. Si necesitas cambiar de horario o plan, escríbenos.'
 };
-var S={negocio:'Mi negocio',pago:'',qrImg:'',cajero:'',tema:'esmeralda',modo:'auto',pin:'',sonido:true,compacto:false,plantillas:{},lastBackup:'',backupSnooze:'',licenciaHasta:'',usados:[],campos:[],impMapa:{},usuarios:[],recordatorios:{},gastos:[],guiaOff:false,socios:[]};
+var S={negocio:'Mi negocio',pago:'',qrImg:'',cajero:'',tema:'esmeralda',modo:'auto',pin:'',sonido:true,compacto:false,plantillas:{},lastBackup:'',backupSnooze:'',licenciaHasta:'',usados:[],campos:[],impMapa:{},usuarios:[],recordatorios:{},gastos:[],guiaOff:false,logoImg:'',firma:false,letra:'n',contraste:false,socios:[]};
 var pinUnlocked=false, pinModalMode=null, queueList=[], queueIdx=0, queueAbierto=false, payingGroup=null, groupDisc=0;
 var MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 var tab='resumen', q='', filtroSocio='todos';
@@ -767,7 +800,7 @@ function bytesFromB64url(token){
 }
 function syncPayloadObj(){
   /* La imagen QR no viaja en el enlace (es pesada); cada equipo conserva la suya */
-  var o={},k;for(k in S){if(k!=='qrImg')o[k]=S[k];}
+  var o={},k;for(k in S){if(k!=='qrImg'&&k!=='logoImg')o[k]=S[k];}
   return o;
 }
 function encodeSyncPayloadAsync(obj){
@@ -861,6 +894,8 @@ var ICO={
   mail:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22 6 12 13 2 6"/></svg>',
   shield:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
   cake:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s1.5-1 4-1 4 2 8 2 4-1 4-1"/><line x1="2" y1="21" x2="22" y2="21"/><path d="M12 7v4"/><path d="M12 3.5c.8.8.8 2 0 2.5-.8-.5-.8-1.7 0-2.5z"/></svg>',
+  cal:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+  img:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
   lupa:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
   mas:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
   bajar:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
@@ -1020,7 +1055,7 @@ function tasaRenovacion(){
   var diff=(pctPrev!==null&&basePrev>0)?(pct-pctPrev):null;
   return {pct:pct,renCur:renCur,baseCur:baseCur,diff:diff};
 }
-function cumpleMsg(s){
+function cumpleMsgBase(s){
   var n=s.nombre.trim().split(/\s+/)[0];
   return applyTpl(getTpl('cumple'),{nombre:n,completo:s.nombre.trim(),negocio:S.negocio});
 }
@@ -1171,6 +1206,30 @@ function printTicketHtml(s,p,lista){
     '<script>setTimeout(function(){window.print();},300);<\/script></body></html>';
   win.document.open();win.document.write(html);win.document.close();
 }
+function conFirma(t){return (S.firma&&t)?t+'\n— '+S.negocio:t;}
+function msg(s){return conFirma(msgBase(s));}
+function receiptMsg(s,p){return conFirma(receiptMsgBase(s,p));}
+function cumpleMsg(s){return conFirma(cumpleMsgBase(s));}
+function extranaMsg(s,d){return conFirma(extranaMsgBase(s,d));}
+function cobTexto(s,e){return conFirma(cobTextoBase(s,e));}
+/* v20: cuotas que vencen en los próximos 7 días */
+function vencenSemanaList(){
+  var out=[];
+  S.socios.forEach(function(s){
+    if(isBajaNow(s))return;
+    var inf=info(s);if(inf.estado==='venc')return;
+    var pv=proxVenc(s);if(!pv||!(pv.saldo>0))return;
+    var d=Math.round((pv.fecha-T)/864e5);
+    if(d>=1&&d<=7)out.push({s:s,pv:pv,dias:d});
+  });
+  out.sort(function(a,b){return a.dias-b.dias||a.s.nombre.localeCompare(b.s.nombre,'es');});
+  return out;
+}
+function semanaMsg(x){
+  var s=x.s,n=s.nombre.trim().split(/\s+/)[0];
+  return conFirma(applyTpl(getTpl('prox'),{nombre:n,completo:s.nombre.trim(),negocio:S.negocio,mes:idxLabel(x.pv.idx),meses:idxLabel(x.pv.idx),monto:fmt(x.pv.saldo),dia:s.dia,pago:payTxt()}));
+}
+var DIAS_CORTOS=['dom','lun','mar','mié','jue','vie','sáb'];
 function vencenHoyList(){
   var hoyStr=iso(T),out=[];
   S.socios.forEach(function(s){
@@ -1238,6 +1297,7 @@ function clean(o){
       if(typeof o.plantillas[k]==='string'&&o.plantillas[k].trim())tpl[k]=str(o.plantillas[k],600);
     });
   }
+  var logoImg=(typeof o.logoImg==='string'&&o.logoImg.length<240000&&/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+\/=]+$/.test(o.logoImg))?o.logoImg:'';
   var qrImg=(typeof o.qrImg==='string'&&o.qrImg.length<120000&&/^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(o.qrImg))?o.qrImg:'';
   var cajero=str(o.cajero,50).trim();
   var camposOk=[],cSeen={};
@@ -1273,7 +1333,7 @@ function clean(o){
       if(Object.keys(rr).length)recOk[k]=rr;
     });
   }
-  var out={negocio:str(o.negocio,80).trim()||'Mi negocio',pago:str(o.pago,500),qrImg:qrImg,cajero:cajero,tema:tema,modo:modo,pin:pin,sonido:sonido,compacto:compacto,plantillas:tpl,lastBackup:lastBackup,backupSnooze:backupSnooze,licenciaHasta:lic,usados:usados,campos:camposOk,impMapa:impMapa,usuarios:usOk,recordatorios:recOk,gastos:[],guiaOff:!!o.guiaOff,socios:[]},bad=0,seen={};
+  var out={negocio:str(o.negocio,80).trim()||'Mi negocio',pago:str(o.pago,500),qrImg:qrImg,cajero:cajero,tema:tema,modo:modo,pin:pin,sonido:sonido,compacto:compacto,plantillas:tpl,lastBackup:lastBackup,backupSnooze:backupSnooze,licenciaHasta:lic,usados:usados,campos:camposOk,impMapa:impMapa,usuarios:usOk,recordatorios:recOk,gastos:[],guiaOff:!!o.guiaOff,logoImg:logoImg,firma:!!o.firma,letra:(['n','g','mg'].indexOf(o.letra)>-1?o.letra:'n'),contraste:!!o.contraste,socios:[]},bad=0,seen={};
   if(Array.isArray(o.gastos)){var gSeen={};o.gastos.slice(-3000).forEach(function(g){
     if(!g||!RE_GID.test(String(g.id))||gSeen[g.id]||!RE_DATE.test(String(g.fecha))||!(Number(g.monto)>0))return;
     gSeen[g.id]=1;
@@ -1405,6 +1465,9 @@ function applyTheme(){
   r.setProperty('--soft',p.soft);
   r.setProperty('--bar2',p.bar2);
   r.setProperty('--head',p.head);
+  doc.classList.toggle('hc',!!S.contraste);
+  doc.setAttribute('data-letra',S.letra||'n');
+  if(S.contraste){r.setProperty('--sub',dark?'#dbe7e2':'#1c2b26');r.setProperty('--line',dark?'#6b7f77':'#7d918a');}
   var mt=$('meta-theme');if(mt)mt.setAttribute('content',p.head);
 }
 if(window.matchMedia){
@@ -1425,7 +1488,7 @@ function initPWA(){
       short_name:'CuotaFácil',
       start_url:'.',
       display:'standalone',
-      background_color:'#eef2f0',
+      background_color:(TEMAS[S.tema]||TEMAS.esmeralda).l.acc,
       theme_color:(TEMAS[S.tema]||TEMAS.esmeralda).l.acc,
       icons:[{src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(iconSvg),sizes:'192x192 512x512',type:'image/svg+xml',purpose:'any maskable'}]
     };
@@ -1511,7 +1574,7 @@ function phone(t){
   return d;
 }
 function payTxt(){var p=(S.pago||'').trim();return p?' Puede pagar: '+p+'.':'';}
-function msg(s){
+function msgBase(s){
   var inf=info(s),n=s.nombre.trim().split(/\s+/)[0];
   if(inf.venc.length){
     var det=inf.venc.map(function(i){
@@ -1534,7 +1597,7 @@ function msg(s){
     mes:idxLabel(CUR),meses:idxLabel(CUR),monto:fmt(montoMes(s,CUR)),dia:s.dia,pago:payTxt()
   });
 }
-function receiptMsg(s,p){
+function receiptMsgBase(s,p){
   var n=s.nombre.trim().split(/\s+/)[0];
   var idx=ymIdx(p.mes),sal=saldoMes(s,idx),tot=montoMes(s,idx);
   var tipoTxt=(p.monto<tot||sal>0)?'Abono a cuenta':'Cuota completa';
@@ -2016,8 +2079,8 @@ function toast(t,act,rec){
   if(rec){
     if(rec.wa)html+='<a class="r" target="_blank" rel="noopener" href="'+rec.wa+'">'+ICO.wa+' Recibo WA</a>';
     else html+='<button class="r" onclick="CF.copiarRecibo()">'+ICO.copy+' Copiar recibo</button>';
-    if(rec.printMulti)html+='<button class="u" onclick="CF.imprimirReciente()">🖨️ Ticket</button>';
-    else if(rec.printId)html+='<button class="u" onclick="CF.imprimirUltimoRecibo(\''+rec.printId+'\','+rec.printIdx+')">🖨️ Ticket</button>';
+    if(rec.printMulti)html+='<button class="u" onclick="CF.abrirReciboReciente()">'+ICO.img+' Recibo</button>';
+    else if(rec.printId)html+='<button class="u" onclick="CF.abrirRecibo(\''+rec.printId+'\','+rec.printIdx+')">'+ICO.img+' Recibo</button>';
   }
   if(act)html+='<button class="u" onclick="CF.undo()">'+esc(act.label)+'</button>';
   e.innerHTML=html;
@@ -2380,7 +2443,7 @@ function riesgoSeccion(){
   }).join('')+'</div>':'<div class="card sub">✓ Todos tus clientes con asistencia registrada vinieron en las últimas 2 semanas.</div>';
   return h;
 }
-function extranaMsg(s,d){
+function extranaMsgBase(s,d){
   return applyTpl(getTpl('extrana'),{nombre:s.nombre.trim().split(/\s+/)[0],completo:s.nombre.trim(),negocio:S.negocio,dia:String(d)});
 }
 function tono(fs){
@@ -2396,6 +2459,73 @@ function beepOk(){tono([880,1320]);}
 function beepError(){tono([330,220,330]);}
 
 /* Pantalla 1: Inicio / Reportes y Gráficos */
+
+
+/* ---------- v20: recibo con la marca del negocio (imagen / PDF) ---------- */
+var reciboSel=null;
+function colorMarca(){var t=TEMAS[S.tema]||TEMAS.esmeralda;return {a:t.l.acc,d:t.l.accd};}
+function cargarImg(src){return new Promise(function(ok){if(!src)return ok(null);var im=new Image();im.onload=function(){ok(im);};im.onerror=function(){ok(null);};im.src=src;});}
+function reciboDatos(s,idxs){
+  var lista=idxs.map(function(i){return s.pagos[i];}).filter(Boolean);
+  if(!lista.length)return null;
+  var p=lista[0],ult=lista[lista.length-1];
+  var concepto=lista.length>1?'Cuotas '+cap(idxLabel(ymIdx(p.mes)))+' a '+cap(idxLabel(ymIdx(ult.mes))):'Cuota '+cap(idxLabel(ymIdx(p.mes)));
+  var tot=round2(lista.reduce(function(a,x){return a+x.monto;},0));
+  var sal=saldoMes(s,ymIdx(ult.mes));
+  var esAb=lista.length===1&&(p.monto<montoMes(s,ymIdx(p.mes))||sal>0);
+  return {lista:lista,p:p,concepto:concepto+(esAb?' (abono)':''),tot:tot,sal:sal,
+    nro:'CF-'+p.fecha.replace(/-/g,'')+'-'+(p.hora?p.hora.replace(':',''):'00'),
+    fecha:fmtDate(p.fecha)+(p.hora?' '+p.hora:''),metodo:(p.metodo||'Efectivo')+(p.ref?' · Ref '+p.ref:''),porVerificar:lista.some(function(x){return x.verificado===false;})};
+}
+function reciboCanvas(s,idxs){
+  var d=reciboDatos(s,idxs);if(!d)return Promise.resolve(null);
+  return cargarImg(S.logoImg).then(function(logo){
+    var W=720,FN='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',col=colorMarca();
+    var filas=[['Cliente',s.nombre.trim()],['Concepto',d.concepto],['Método',d.metodo],['Fecha',d.fecha]];
+    if(d.p.cajero)filas.push(['Atendido por',d.p.cajero]);
+    var H=170+filas.length*58+200+(d.sal>0?34:0);
+    var cv=document.createElement('canvas');cv.width=W;cv.height=H;
+    var c=cv.getContext('2d');
+    function rr(x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+    function fit(t,max){t=String(t);if(c.measureText(t).width<=max)return t;while(t.length>1&&c.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…';}
+    c.fillStyle='#ffffff';c.fillRect(0,0,W,H);
+    var g=c.createLinearGradient(0,0,W,160);g.addColorStop(0,col.d);g.addColorStop(1,col.a);
+    c.fillStyle=g;c.fillRect(0,0,W,150);
+    c.fillStyle='#ffffff';rr(36,31,88,88,22);c.fill();
+    if(logo){var sc=Math.min(72/logo.width,72/logo.height),lw=logo.width*sc,lh=logo.height*sc;c.drawImage(logo,80-lw/2,75-lh/2,lw,lh);}
+    else{c.fillStyle=col.a;c.font='800 34px '+FN;c.textAlign='center';c.textBaseline='middle';c.fillText(iniciales(S.negocio),80,77);}
+    c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle='#ffffff';
+    c.font='800 34px '+FN;c.fillText(fit(S.negocio,540),148,74);
+    c.globalAlpha=.88;c.font='500 22px '+FN;c.fillText('Comprobante de pago N° '+d.nro,148,108);c.globalAlpha=1;
+    var y=170;
+    filas.forEach(function(f){
+      c.font='500 23px '+FN;c.fillStyle='#5b6b66';c.textAlign='left';c.fillText(f[0],40,y+30);
+      c.font='700 23px '+FN;c.fillStyle='#0f1a17';c.textAlign='right';c.fillText(fit(f[1],440),W-40,y+30);
+      c.strokeStyle='#dfe8e4';c.lineWidth=2;c.setLineDash([7,6]);c.beginPath();c.moveTo(40,y+52);c.lineTo(W-40,y+52);c.stroke();c.setLineDash([]);
+      y+=58;
+    });
+    c.textAlign='left';c.fillStyle='#0f1a17';c.font='800 54px '+FN;c.fillText('Bs '+fmt(d.tot),40,y+76);
+    var st=d.porVerificar?'POR VERIFICAR':'PAGADO',stc=d.porVerificar?'#b45309':'#15803d';
+    c.save();c.translate(W-130,y+56);c.rotate(-0.07);c.font='800 24px '+FN;var sw=c.measureText(st).width+28;
+    c.strokeStyle=stc;c.lineWidth=3.5;rr(-sw/2,-24,sw,48,10);c.stroke();c.fillStyle=stc;c.textAlign='center';c.textBaseline='middle';c.fillText(st,0,1);c.restore();
+    y+=118;c.textAlign='left';c.textBaseline='alphabetic';
+    if(d.sal>0){c.font='700 22px '+FN;c.fillStyle='#c0262d';c.fillText('Saldo pendiente del mes: Bs '+fmt(d.sal),40,y);y+=34;}
+    c.font='500 22px '+FN;c.fillStyle='#5b6b66';c.fillText(fit('¡Gracias, '+s.nombre.trim().split(/\s+/)[0]+'! Te esperamos.',W-80),40,y);
+    c.font='500 17px '+FN;c.fillStyle='#9aa9a3';c.textAlign='right';c.fillText('CuotaFácil',W-40,H-22);
+    return cv;
+  });
+}
+function reciboModalHtml(){
+  var s=find(reciboSel.id);if(!s)return '';
+  var wa=reciboSel.idxs.length===1?waReceiptLink(s,s.pagos[reciboSel.idxs[0]]):'';
+  return '<div class="overlay" onclick="if(event.target===this)CF.cerrarRecibo()"><div class="sheet"><div class="sheet-handle"></div>'+
+    '<div class="row-c"><h3>Recibo de pago</h3><button class="ghost sm" onclick="CF.cerrarRecibo()" aria-label="Cerrar">✕</button></div>'+
+    '<div class="rc-prev">'+(reciboSel.url?'<img src="'+reciboSel.url+'" alt="Recibo de '+esc(s.nombre)+'">':'<div class="sub" style="padding:40px;text-align:center">Preparando recibo…</div>')+'</div>'+
+    '<div class="two" style="margin-top:12px"><button class="wa" onclick="CF.compartirRecibo()">'+ICO.wa+' Enviar imagen</button><button class="soft" onclick="CF.reciboPdf()">'+ICO.bajar+' Descargar PDF</button></div>'+
+    '<div class="actions" style="margin-top:8px">'+(wa?'<a class="btn grow" target="_blank" rel="noopener" href="'+wa+'">Enviar como texto</a>':'')+'<button class="grow" onclick="CF.reciboTicket()">🖨️ Ticket impresora</button></div>'+
+    '<div class="xs" style="text-align:center;margin-top:10px">El recibo usa el nombre, el logo y el color de tu negocio. '+(S.logoImg?'':'Puedes subir tu logo en Ajustes.')+'</div>'+
+  '</div></div>';
+}
 
 /* ---------- v19: lista de clientes (filas) ---------- */
 function iniciales(n){var p=String(n||'').trim().split(/\s+/).filter(Boolean);if(!p.length)return '?';return (p[0].charAt(0)+(p.length>1?p[p.length-1].charAt(0):'')).toUpperCase();}
@@ -2430,6 +2560,13 @@ function paraHoyHtml(){
   var it=[];
   var vh=vencenHoyList();
   if(vh.length){var th=round2(vh.reduce(function(a,x){return a+x.saldo;},0));it.push({ic:ICO.bell,c:'warn',t:'Hoy vencen '+vh.length+(vh.length===1?' cuota':' cuotas'),d:'Bs '+fmt(th)+' en total',b:'<button class="soft sm" onclick="CF.iniciarColaHoy()">Avisar</button>'});}
+  var vs=vencenSemanaList();
+  if(vs.length){
+    var ts=round2(vs.reduce(function(a,x){return a+x.pv.saldo;},0));
+    var nombres=vs.slice(0,3).map(function(x){return x.s.nombre.trim().split(/\s+/)[0]+' ('+DIAS_CORTOS[x.pv.fecha.getDay()]+')';}).join(', ')+(vs.length>3?' y '+(vs.length-3)+' más':'');
+    var conTel=vs.filter(function(x){return phone(x.s.tel);}).length;
+    it.push({ic:ICO.cal,c:'warn',t:'Vencen esta semana',d:vs.length+(vs.length===1?' cliente':' clientes')+' · Bs '+fmt(ts)+' · '+nombres,b:conTel?'<button class="wa sm" onclick="CF.iniciarColaSemana()">'+ICO.wa+' Avisar a '+conTel+'</button>':'<button class="soft sm" onclick="CF.tab(\'cobrar\')">Ver</button>'});
+  }
   var ch=colaHoyCob();
   if(ch.length)it.push({ic:ICO.mail,c:'warn',t:ch.length+(ch.length===1?' aviso de cobro':' avisos de cobro'),d:'Según tus reglas de cobranza',b:'<button class="wa sm" onclick="CF.tab(\'cobrar\')">'+ICO.wa+' Enviar</button>'});
   var pv=pagosPorVerificar();
@@ -2628,7 +2765,7 @@ function cobVars(s,o){
     fecha:fmtDate(iso(o.due)),dias:String(Math.max(0,o.dias)),pago:payTxt(),mes:idxLabel(o.idx),meses:meses.map(idxLabel).join(', '),dia:String(s.dia)};
 }
 function cobFill(txt,vars){return String(txt||'').replace(/\{(\w+)\}/g,function(m,k){return vars[k]!=null?String(vars[k]):m;});}
-function cobTexto(s,e){var c=cobEstado(s);e=e||c.etapa;if(!c.obj||!e)return '';return cobFill(e.texto,cobVars(s,c.obj));}
+function cobTextoBase(s,e){var c=cobEstado(s);e=e||c.etapa;if(!c.obj||!e)return '';return cobFill(e.texto,cobVars(s,c.obj));}
 /* Lista de "mensajes para hoy" */
 function colaHoyCob(){
   var out=[];
@@ -2803,6 +2940,19 @@ function usuariosCard(){
   }).join('')+'</div>':'';
   return h+'<div class="actions"><button class="primary grow" onclick="CF.abrirUsuario()">＋ Agregar usuario</button></div></div>';
 }
+function marcaCard(){
+  var sw=function(on,fn,lbl){return '<button type="button" class="sw'+(on?' on':'')+'" role="switch" aria-checked="'+on+'" aria-label="'+lbl+'" onclick="'+fn+'"></button>';};
+  var lt=S.letra||'n';
+  return '<div class="card"><div style="font-weight:800;margin-bottom:2px">Tu marca y lectura</div><div class="xs">Así se ven tus recibos y la app.</div>'+
+    '<div class="set-row"><div class="row-c" style="justify-content:flex-start;gap:12px"><span class="logo-box">'+(S.logoImg?'<img src="'+S.logoImg+'" alt="Logo">':esc(iniciales(S.negocio)))+'</span><div><b>Logo del negocio</b><div class="xs">Sale en los recibos</div></div></div>'+
+      '<div style="display:flex;gap:6px">'+(S.logoImg?'<button class="ghost sm" onclick="CF.quitarLogo()">Quitar</button>':'')+'<label class="btn soft sm" style="cursor:pointer">'+(S.logoImg?'Cambiar':'Subir')+'<input type="file" accept="image/*" style="display:none" onchange="CF.subirLogo(this)"></label></div></div>'+
+    '<div class="set-row"><div><b>Firma en los mensajes</b><div class="xs">Agrega “— '+esc(S.negocio)+'” al final de cada WhatsApp</div></div>'+sw(!!S.firma,'CF.toggleFirma()','Firma en los mensajes')+'</div>'+
+    '<div class="set-row"><div><b>Tamaño de letra</b><div class="xs">Para leer mejor</div></div><div class="sz">'+
+      [['n','Normal',13],['g','Grande',16],['mg','Muy grande',19]].map(function(o){return '<button type="button" class="'+(lt===o[0]?'on':'')+'" aria-pressed="'+(lt===o[0])+'" title="'+o[1]+'" aria-label="Letra '+o[1]+'" style="font-size:'+o[2]+'px" onclick="CF.setLetra(\''+o[0]+'\')">A</button>';}).join('')+'</div></div>'+
+    '<div class="set-row"><div><b>Alto contraste</b><div class="xs">Textos y bordes más marcados</div></div>'+sw(!!S.contraste,'CF.toggleContraste()','Alto contraste')+'</div>'+
+    '<div class="actions" style="margin-top:10px"><button class="soft grow" onclick="CF.verReciboEjemplo()">'+ICO.img+' Ver cómo queda mi recibo</button></div>'+
+  '</div>';
+}
 function vAjustes(){
   var lic=licStatus();
   if(!can('ajustes'))return vAjustesLimitado(lic);
@@ -2841,6 +2991,7 @@ function vAjustes(){
           ?'<div class="row-c" style="margin-top:6px;padding:10px;background:var(--bg);border-radius:12px"><img src="'+S.qrImg+'" style="width:64px;height:64px;border-radius:8px;object-fit:contain;background:#fff"><div style="flex:1"><div class="xs"><b>✓ QR cargado</b> (listo para mostrar en cobros)</div><button type="button" class="danger" style="min-height:36px;padding:4px 10px;font-size:12.5px;margin-top:6px" onclick="CF.quitarQr()">Quitar QR</button></div></div>'
           :'<label class="btn" style="margin-top:6px;cursor:pointer">📷 Subir imagen de mi QR<input type="file" accept="image/*" style="display:none" onchange="CF.subirQr(this)"></label>')+
       '</div>'+
+      marcaCard()+
       pwaCard+
     '</div>'+
     '<div>'+
@@ -2926,6 +3077,42 @@ function barrasSvg(data,opt){
   });
   return svg+'</svg>';
 }
+function morosidadSerie(n){
+  var out=[],i;
+  for(i=n-1;i>=0;i--){
+    var idx=CUR-i,y=Math.floor(idx/12),m=idx%12,refD=(idx===CUR)?T:new Date(y,m+1,0),mor=0,act=0;
+    S.socios.forEach(function(s){
+      if(ymIdx(s.inicio)>idx||isPausado(s,idx))return;
+      act++;
+      if(infoAt(s,refD,idx).venc.length>0)mor++;
+    });
+    out.push({idx:idx,mor:mor,act:act,pct:act?Math.round(mor*100/act):0});
+  }
+  return out;
+}
+function lineaMorosidad(serie){
+  var W=Math.max(320,serie.length*40),H=150,pB=26,pT=24,pX=22,n=serie.length,step=n>1?(W-pX*2)/(n-1):0;
+  var pts=serie.map(function(p,k){return {x:pX+k*step,y:(H-pB)-Math.round(p.pct/100*(H-pB-pT)),p:p};});
+  var svg='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block" role="img" aria-label="Morosidad por mes">';
+  svg+='<line x1="4" y1="'+(H-pB)+'" x2="'+(W-4)+'" y2="'+(H-pB)+'" stroke="var(--line)" stroke-width="1.5"/>';
+  svg+='<polygon points="'+pX+','+(H-pB)+' '+pts.map(function(q){return q.x+','+q.y;}).join(' ')+' '+(pX+(n-1)*step)+','+(H-pB)+'" fill="var(--bad)" opacity=".08"/>';
+  svg+='<polyline points="'+pts.map(function(q){return q.x+','+q.y;}).join(' ')+'" fill="none" stroke="var(--bad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+  pts.forEach(function(q,k){
+    var last=k===n-1;
+    svg+='<circle cx="'+q.x+'" cy="'+q.y+'" r="'+(last?5.5:4)+'" fill="'+(last?'var(--bad)':'var(--card)')+'" stroke="var(--bad)" stroke-width="2.5"><title>'+esc(cap(idxLabel(q.p.idx))+': '+q.p.pct+'% ('+q.p.mor+' de '+q.p.act+')')+'</title></circle>';
+    if(last||n<=6)svg+='<text x="'+q.x+'" y="'+(q.y-10)+'" text-anchor="'+(last?'end':'middle')+'" font-size="11" font-weight="800" fill="'+(last?'var(--bad)':'var(--sub)')+'">'+q.p.pct+'%</text>';
+    svg+='<text x="'+q.x+'" y="'+(H-8)+'" text-anchor="middle" font-size="10.5" font-weight="'+(last?'800':'600')+'" fill="'+(last?'var(--bad)':'var(--sub)')+'">'+esc(cap(MES[q.p.idx%12].slice(0,3)))+'</text>';
+  });
+  return svg+'</svg>';
+}
+function morTexto(serie){
+  if(serie.length<2)return '';
+  var a=serie[serie.length-1].pct,b=serie[serie.length-2].pct;
+  if(a===0)return '✓ Nadie tiene cuotas vencidas este mes.';
+  if(a>b)return 'Subió '+(a-b)+' puntos frente al mes pasado. Revisa la pestaña Cobrar.';
+  if(a<b)return 'Bajó '+(b-a)+' puntos frente al mes pasado. ¡Vas bien!';
+  return 'Igual que el mes pasado.';
+}
 function vStats(){
   if(!can('reportes'))return '<div class="card empty"><div class="empty-ico">🔒</div><div style="font-size:18px;font-weight:800">Reportes solo para el dueño</div><p>Tu usuario no tiene permiso para ver ingresos ni reportes.</p><button class="primary" onclick="CF.abrirPin(\'unlock\')">Desbloquear con PIN del dueño</button></div>';
   if(!S.socios.length)return vacio();
@@ -2940,26 +3127,28 @@ function vStats(){
   var gasT=round2(meses.reduce(function(a,m){return a+m.ga.tot;},0)),ganT=round2(tot-gasT);
   var altasT=meses.reduce(function(a,m){return a+m.ab.altas;},0),bajasT=meses.reduce(function(a,m){return a+m.ab.bajas;},0);
   function shortK(v){return v>=1000?(Math.round(v/100)/10)+'k':Math.round(v);}
-  var h='<div class="row-c" style="margin-bottom:12px;flex-wrap:wrap"><div class="chips-row">'+[6,12].map(function(n){return '<button type="button" class="f-chip '+(statsMeses===n?'on':'')+'" aria-pressed="'+(statsMeses===n)+'" onclick="CF.setStatsMeses('+n+')">Últimos '+n+' meses</button>';}).join('')+'</div><button onclick="CF.exportarStats()">📊 Descargar (.csv)</button></div>';
-  h+='<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px">'+
-    '<div class="card hero"><div class="xs" style="font-weight:700">INGRESOS ('+nM+' MESES)</div><div class="big" style="color:var(--ok)">Bs '+fmtMoney(tot)+'</div><div class="xs">'+nPag+' pagos</div></div>'+
-    '<div class="card"><div class="xs" style="font-weight:700">PROMEDIO MENSUAL</div><div class="big">Bs '+fmtMoney(prom)+'</div><div class="xs">Meses cerrados</div></div>'+
-    '<div class="card"><div class="xs" style="font-weight:700">MEJOR MES</div><div class="big">'+esc(cap(MES[mejor.idx%12].slice(0,3)))+' '+Math.floor(mejor.idx/12)+'</div><div class="xs">Bs '+fmtMoney(mejor.ing.tot)+'</div></div>'+
-    '<div class="card"><div class="xs" style="font-weight:700">ALTAS / BAJAS</div><div class="big"><span style="color:var(--ok)">+'+altasT+'</span> / <span style="color:var(--bad)">−'+bajasT+'</span></div><div class="xs">Neto '+(altasT-bajasT>=0?'+':'')+(altasT-bajasT)+' socios</div></div>'+
-    '<div class="card"><div class="xs" style="font-weight:700">GASTOS ('+nM+' MESES)</div><div class="big" style="color:var(--bad)">Bs '+fmtMoney(gasT)+'</div><div class="xs">'+(gastos().length?'Registrados en la app':'<a href="#" onclick="CF.abrirGasto();return false">Registrar gastos</a>')+'</div></div>'+
-    '<div class="card '+(ganT>=0?'hero':'hero-bad')+'"><div class="xs" style="font-weight:700">GANANCIA ('+nM+' MESES)</div><div class="big" style="color:'+(ganT>=0?'var(--ok)':'var(--bad)')+'">Bs '+fmtMoney(ganT)+'</div><div class="xs">Ingresos − gastos</div></div>'+
+  var h='<div class="row-c" style="margin-bottom:12px;flex-wrap:wrap"><div class="chips-row">'+[3,6,12].map(function(n){return '<button type="button" class="f-chip '+(statsMeses===n?'on':'')+'" aria-pressed="'+(statsMeses===n)+'" onclick="CF.setStatsMeses('+n+')">'+n+' meses</button>';}).join('')+'</div><button class="sm" onclick="CF.exportarStats()">'+ICO.bajar+' Descargar (.csv)</button></div>';
+  var stH=stats(CUR),actH=Math.max(0,S.socios.length-stH.nBaja),morH=actH?Math.round(stH.nVenc*100/actH):0;
+  var serie=morosidadSerie(nM);
+  meses.forEach(function(m,k){m.mor=serie[k];});
+  h+='<div class="kpi4">'+
+    '<div class="card"><span>Ingresos ('+nM+' meses)</span><b>Bs '+fmtMoney(tot)+'</b><small>Promedio Bs '+fmtMoney(prom)+' por mes</small></div>'+
+    '<div class="card"><span>Ganancia</span><b style="color:'+(ganT>=0?'var(--ok)':'var(--bad)')+'">Bs '+fmtMoney(ganT)+'</b><small>'+(gastos().length?(tot>0&&!isLocked()?Math.round(ganT*100/tot)+'% de lo cobrado':'Ingresos − gastos'):'<a href="#" onclick="CF.abrirGasto();return false">Registra tus gastos</a>')+'</small></div>'+
+    '<div class="card"><span>Morosidad hoy</span><b style="color:'+(morH>0?'var(--bad)':'var(--ok)')+'">'+morH+'%</b><small>'+stH.nVenc+' de '+actH+' clientes con deuda</small></div>'+
+    '<div class="card"><span>Altas / bajas</span><b><span style="color:var(--ok)">+'+altasT+'</span> / <span style="color:var(--bad)">−'+bajasT+'</span></b><small>Neto '+(altasT-bajasT>=0?'+':'')+(altasT-bajasT)+' clientes</small></div>'+
   '</div>';
-  h+='<div class="charts-grid">';
-  h+='<div class="card"><div class="row-c"><b>Ingresos por mes</b><span class="xs">en Bs</span></div><div class="chart-wrap" style="overflow-x:auto">'+barrasSvg(meses.map(function(m){return {lbl:cap(MES[m.idx%12].slice(0,3)),val:isLocked()?0:m.ing.tot,hi:m.idx===CUR};}),{aria:'Ingresos por mes',short:shortK,fmt:function(v){return 'Bs '+fmt(v);}})+'</div></div>';
-  h+='<div class="card"><div class="row-c"><b>Altas y bajas de socios</b><span class="xs">por mes</span></div><div class="chart-wrap" style="overflow-x:auto">'+barrasSvg(meses.map(function(m){return {lbl:cap(MES[m.idx%12].slice(0,3)),vals:[m.ab.altas,m.ab.bajas],hi:m.idx===CUR};}),{aria:'Altas y bajas por mes',colors:['var(--ok)','var(--bad)']})+'</div>'+
-    '<div class="legend"><span><i class="dot" style="background:var(--ok)"></i>Altas</span><span><i class="dot" style="background:var(--bad)"></i>Bajas</span></div></div>';
+  h+='<div class="rep-charts">';
+  h+='<div class="card"><div class="row-c"><b>Ingresos y gastos por mes</b><span class="xs">en Bs</span></div><div class="chart-wrap" style="overflow-x:auto">'+barrasSvg(meses.map(function(m){return {lbl:cap(MES[m.idx%12].slice(0,3)),vals:isLocked()?[0,0]:[m.ing.tot,m.ga.tot],hi:m.idx===CUR};}),{aria:'Ingresos y gastos por mes',colors:['var(--acc)','color-mix(in srgb,var(--bad) 55%,var(--card))'],fmt:function(v){return 'Bs '+fmt(v);}})+'</div>'+
+    '<div class="legend"><span><i class="dot" style="background:var(--acc)"></i>Ingresos</span><span><i class="dot" style="background:color-mix(in srgb,var(--bad) 55%,var(--card))"></i>Gastos</span></div></div>';
+  h+='<div class="card"><div class="row-c"><b>Morosidad</b><span class="xs">% de clientes con deuda</span></div><div class="chart-wrap">'+lineaMorosidad(serie)+'</div>'+
+    '<div class="xs" style="margin-top:6px">'+morTexto(serie)+'</div></div>';
   h+='</div>';
   /* Tabla mensual */
   h+='<h2>Detalle por mes</h2><div class="card" style="padding:0;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap"><thead><tr style="background:var(--bg);text-align:left">'+
-    ['Mes','Ingresos','Var.','Gastos','Ganancia','Efectivo','QR','Transf.','Altas','Bajas','Activos'].map(function(t){return '<th style="padding:8px 10px">'+t+'</th>';}).join('')+'</tr></thead><tbody>'+
+    ['Mes','Ingresos','Var.','Gastos','Ganancia','Morosidad','Efectivo','QR','Transf.','Altas','Bajas','Activos'].map(function(t){return '<th style="padding:8px 10px">'+t+'</th>';}).join('')+'</tr></thead><tbody>'+
     meses.slice().reverse().map(function(m,k,arr){
       var prev=arr[k+1],vr=(prev&&prev.ing.tot>0)?Math.round((m.ing.tot-prev.ing.tot)/prev.ing.tot*100):null;
-      return '<tr style="border-top:1px solid var(--line)"><td style="padding:7px 10px;font-weight:700">'+esc(cap(idxLabel(m.idx)))+'</td><td style="padding:7px 10px">Bs '+fmtMoney(m.ing.tot)+'</td><td style="padding:7px 10px;color:'+(vr==null?'var(--sub)':(vr>=0?'var(--ok)':'var(--bad)'))+'">'+(vr==null||isLocked()?'—':(vr>=0?'+':'')+vr+'%')+'</td><td style="padding:7px 10px;color:var(--bad)">'+fmtMoney(m.ga.tot)+'</td><td style="padding:7px 10px;font-weight:700;color:'+(m.ing.tot-m.ga.tot>=0?'var(--ok)':'var(--bad)')+'">'+fmtMoney(round2(m.ing.tot-m.ga.tot))+'</td><td style="padding:7px 10px">'+fmtMoney(m.ing.ef)+'</td><td style="padding:7px 10px">'+fmtMoney(m.ing.qr)+'</td><td style="padding:7px 10px">'+fmtMoney(m.ing.tr)+'</td><td style="padding:7px 10px;color:var(--ok)">'+m.ab.altas+'</td><td style="padding:7px 10px;color:var(--bad)">'+m.ab.bajas+'</td><td style="padding:7px 10px">'+m.ab.activos+'</td></tr>';
+      return '<tr style="border-top:1px solid var(--line)"><td style="padding:7px 10px;font-weight:700">'+esc(cap(idxLabel(m.idx)))+'</td><td style="padding:7px 10px">Bs '+fmtMoney(m.ing.tot)+'</td><td style="padding:7px 10px;color:'+(vr==null?'var(--sub)':(vr>=0?'var(--ok)':'var(--bad)'))+'">'+(vr==null||isLocked()?'—':(vr>=0?'+':'')+vr+'%')+'</td><td style="padding:7px 10px;color:var(--bad)">'+fmtMoney(m.ga.tot)+'</td><td style="padding:7px 10px;font-weight:700;color:'+(m.ing.tot-m.ga.tot>=0?'var(--ok)':'var(--bad)')+'">'+fmtMoney(round2(m.ing.tot-m.ga.tot))+'</td><td style="padding:7px 10px">'+m.mor.pct+'%</td><td style="padding:7px 10px">'+fmtMoney(m.ing.ef)+'</td><td style="padding:7px 10px">'+fmtMoney(m.ing.qr)+'</td><td style="padding:7px 10px">'+fmtMoney(m.ing.tr)+'</td><td style="padding:7px 10px;color:var(--ok)">'+m.ab.altas+'</td><td style="padding:7px 10px;color:var(--bad)">'+m.ab.bajas+'</td><td style="padding:7px 10px">'+m.ab.activos+'</td></tr>';
     }).join('')+'</tbody></table></div>';
   /* Bajas recientes */
   var bajasLista=[];
@@ -3165,7 +3354,7 @@ function detailModal(){
       var refTag=p.ref?' · Ref: '+esc(p.ref):'';
       h+='<div class="hist-item"><div><b>'+cap(idxLabel(ymIdx(p.mes)))+(esAb?' <span style="color:var(--warn);font-size:12px">(Abono)</span>':'')+verTag+'</b><div class="xs">'+fmtDate(p.fecha)+(p.hora?' '+p.hora:'')+' · '+(p.metodo||'Efectivo')+refTag+'</div></div>';
       h+='<div style="text-align:right"><div style="font-weight:800;color:var(--ok)">Bs '+fmt(p.monto)+'</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:2px">';
-      h+='<button type="button" class="link" style="min-height:24px;padding:0;font-size:12px" onclick="CF.imprimirUltimoRecibo(\''+s.id+'\','+origIdx+')">🖨️ Ticket</button>';
+      h+='<button type="button" class="link" style="min-height:24px;padding:0;font-size:12px" onclick="CF.abrirRecibo(\''+s.id+'\','+origIdx+')">'+ICO.img+' Recibo</button>';
       if(rWa)h+='<a class="xs" style="color:var(--acc);font-weight:700;text-decoration:none" target="_blank" rel="noopener" href="'+rWa+'">WA ↗</a>';
       h+='</div></div></div>';
     });
@@ -3431,6 +3620,7 @@ function modalKey(){
   if(needLogin())return 'login-'+(loginSel||'');
   if(userModal)return 'user-'+userModal;
   if(campoModal)return 'campo-'+campoModal;
+  if(reciboSel)return 'recibo-'+reciboSel.id+(reciboSel.url?'-ok':'');
   if(gastoModal)return 'gasto';
   if(entradaModal)return 'entrada';
   if(cierreModal)return 'cierre';
@@ -3454,6 +3644,7 @@ function cerrarModalActivo(){
   if(needLogin()){if(loginSel)CF.loginElegir(null);return;}
   if(userModal)return CF.cerrarUsuario();
   if(campoModal)return CF.cerrarCampo();
+  if(reciboSel)return CF.cerrarRecibo();
   if(gastoModal)return CF.cerrarGasto();
   if(entradaModal)return CF.cerrarEntrada();
   if(cierreModal)return CF.cerrarCierre();
@@ -3480,6 +3671,7 @@ function modalInner(){
   if(needLogin())return loginModalHtml();
   if(userModal)return userModalHtml();
   if(campoModal)return campoModalHtml();
+  if(reciboSel)return reciboModalHtml();
   if(gastoModal)return gastoModalHtml();
   if(entradaModal)return entradaModalHtml();
   if(cierreModal)return cierreModalHtml();
@@ -3581,6 +3773,79 @@ function render(){
 
 /* ---------- Acciones ---------- */
 var CF={
+  abrirRecibo:function(id,idxs){
+    var s=find(id);if(!s)return;
+    if(typeof idxs==='number')idxs=[idxs];
+    idxs=(idxs||[]).filter(function(i){return s.pagos[i];});
+    if(!idxs.length)return;
+    reciboSel={id:id,idxs:idxs,url:''};render();
+    var sel=reciboSel;
+    reciboCanvas(s,idxs).then(function(cv){if(reciboSel!==sel||!cv)return;sel.cv=cv;sel.url=cv.toDataURL('image/png');render();});
+  },
+  abrirReciboReciente:function(){
+    if(!lastTicket)return;var s=find(lastTicket.id);if(!s)return;
+    CF.abrirRecibo(s.id,lastTicket.pagos.map(function(p){return s.pagos.indexOf(p);}).filter(function(i){return i>-1;}));
+  },
+  cerrarRecibo:function(){reciboSel=null;render();},
+  compartirRecibo:function(){
+    var sel=reciboSel;if(!sel||!sel.cv){toast('Espera un momento, el recibo se está preparando');return;}
+    var s=find(sel.id);if(!s)return;
+    var nombre='Recibo '+s.nombre.trim().replace(/[^\wÁÉÍÓÚÑáéíóúñ ]+/g,'')+'.png';
+    sel.cv.toBlob(function(blob){
+      if(!blob)return;
+      var file=null;try{file=new File([blob],nombre,{type:'image/png'});}catch(e){}
+      if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+        navigator.share({files:[file],title:'Recibo de pago'}).catch(function(){});
+        return;
+      }
+      var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nombre;document.body.appendChild(a);a.click();
+      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
+      var ph=phone(s.tel);
+      toast('Imagen del recibo descargada. Adjúntala en el chat de WhatsApp.',null,null);
+      if(ph)setTimeout(function(){window.open('https://wa.me/'+ph,'_blank');},600);
+    },'image/png');
+  },
+  reciboPdf:function(){
+    var sel=reciboSel;if(!sel||!sel.url){toast('Espera un momento, el recibo se está preparando');return;}
+    var s=find(sel.id);
+    var win=window.open('','_blank','width=520,height=760');
+    if(!win){toast('⚠️ Permite ventanas emergentes para descargar el PDF');return;}
+    win.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Recibo '+esc(s?s.nombre:'')+'</title><style>@page{size:A5;margin:12mm}body{margin:0;display:flex;justify-content:center}img{width:100%;max-width:520px}</style></head><body><img src="'+sel.url+'" onload="setTimeout(function(){window.print()},250)"></body></html>');
+    win.document.close();
+  },
+  reciboTicket:function(){
+    var sel=reciboSel;if(!sel)return;var s=find(sel.id);if(!s)return;
+    var lista=sel.idxs.map(function(i){return s.pagos[i];}).filter(Boolean);
+    if(lista.length)printTicketHtml(s,lista[0],lista);
+  },
+  subirLogo:function(inp){
+    var f=inp.files&&inp.files[0];if(!f)return;
+    var reader=new FileReader();
+    reader.onload=function(){
+      var img=new Image();
+      img.onload=function(){
+        var maxS=256,w=img.width,h=img.height;
+        if(w>maxS||h>maxS){if(w>h){h=Math.round(h*maxS/w);w=maxS;}else{w=Math.round(w*maxS/h);h=maxS;}}
+        var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        var cx=cv.getContext('2d');cx.drawImage(img,0,0,w,h);
+        var url=cv.toDataURL('image/png');
+        if(url.length>=230000){cx.globalCompositeOperation='destination-over';cx.fillStyle='#ffffff';cx.fillRect(0,0,w,h);url=cv.toDataURL('image/jpeg',0.85);}
+        S.logoImg=url;save(true);render();toast('✓ Logo del negocio guardado');
+      };
+      img.onerror=function(){toast('⚠️ No se pudo leer la imagen');};
+      img.src=reader.result;
+    };
+    reader.readAsDataURL(f);
+  },
+  quitarLogo:function(){S.logoImg='';save(true);render();toast('Logo eliminado');},
+  toggleFirma:function(){S.firma=!S.firma;save(true);render();},
+  setLetra:function(v){S.letra=['n','g','mg'].indexOf(v)>-1?v:'n';save(true);applyTheme();render();},
+  toggleContraste:function(){S.contraste=!S.contraste;save(true);applyTheme();render();},
+  verReciboEjemplo:function(){
+    var best=null;S.socios.forEach(function(x){if(x.pagos.length){var p=x.pagos[x.pagos.length-1];if(!best||p.fecha>best.p.fecha)best={s:x,p:p,i:x.pagos.length-1};}});
+    if(!best){toast('Registra un cobro para ver el recibo');return;}
+    CF.abrirRecibo(best.s.id,[best.i]);
+  },
   toggleGuia:function(){guiaAbierta=!guiaAbierta;render();},
   ocultarGuia:function(){S.guiaOff=true;save(true);render();toast('Guía oculta. Puedes volver a verla en Ajustes.');},
   mostrarGuia:function(){S.guiaOff=false;save(true);tab='resumen';render();window.scrollTo(0,0);},
@@ -3652,6 +3917,7 @@ var CF={
     if(!can('ajustes')&&S.socios.length){requirePin(CF.confirmarSyncRecibido,'ajustes');return;}
     var lic=S.licenciaHasta,us=S.usados,qrLocal=S.qrImg,src=incomingSrc;
     if(!incomingSync.qrImg&&qrLocal)incomingSync.qrImg=qrLocal;
+    if(!incomingSync.logoImg&&S.logoImg)incomingSync.logoImg=S.logoImg;
     if(incomingSync.licenciaHasta>lic)lic=incomingSync.licenciaHasta;
     var mergedUs=us.slice();
     (incomingSync.usados||[]).forEach(function(c){if(mergedUs.indexOf(c)===-1)mergedUs.push(c);});
@@ -3678,6 +3944,11 @@ var CF={
       return {s:x.s,texto:msg(x.s),mes:x.inf&&x.inf.venc&&x.inf.venc.length?idxYm(x.inf.venc[0]):idxYm(CUR)};
     });
     if(!items.length){toast('No hay clientes vencidos con número de WhatsApp');return;}
+    queueList=items;queueIdx=0;queueAbierto=false;render();
+  },
+  iniciarColaSemana:function(){
+    var items=vencenSemanaList().filter(function(x){return phone(x.s.tel);}).map(function(x){return {s:x.s,texto:semanaMsg(x),mes:idxYm(x.pv.idx)};});
+    if(!items.length){toast('Ninguno tiene WhatsApp registrado');return;}
     queueList=items;queueIdx=0;queueAbierto=false;render();
   },
   iniciarColaHoy:function(){
@@ -4007,7 +4278,7 @@ var CF={
     if(id!=='new'&&!can('editar'))return requirePin(function(){CF.edit(id);},'editar');
     editing=id;confirmDel=false;confirmUndoId=null;render();
   },
-  setStatsMeses:function(n){statsMeses=n===6?6:12;render();},
+  setStatsMeses:function(n){statsMeses=(n===3||n===6)?n:12;render();},
   exportarStats:function(){
     if(!can('reportes'))return requirePin(CF.exportarStats,'reportes');
     function cell(v){return '"'+csvSafe(v).replace(/"/g,'""')+'"';}
@@ -4593,13 +4864,13 @@ var CF={
   borrar:function(){
     if(!confirmBorrar){confirmBorrar=true;render();return;}
     var lic=S.licenciaHasta,us=S.usados,pin=S.pin,tema=S.tema,modo=S.modo,son=S.sonido,comp=S.compacto,tpl=S.plantillas,qr=S.qrImg,caj=S.cajero;
-    S={negocio:'Mi negocio',pago:'',qrImg:qr,cajero:caj,tema:tema,modo:modo,pin:pin,sonido:son,compacto:comp,plantillas:tpl,lastBackup:'',backupSnooze:'',licenciaHasta:lic,usados:us,campos:S.campos||[],impMapa:S.impMapa||{},usuarios:S.usuarios||[],recordatorios:S.recordatorios||{},gastos:[],guiaOff:!!S.guiaOff,socios:[]};
+    S={negocio:'Mi negocio',pago:'',qrImg:qr,cajero:caj,tema:tema,modo:modo,pin:pin,sonido:son,compacto:comp,plantillas:tpl,lastBackup:'',backupSnooze:'',licenciaHasta:lic,usados:us,campos:S.campos||[],impMapa:S.impMapa||{},usuarios:S.usuarios||[],recordatorios:S.recordatorios||{},gastos:[],guiaOff:!!S.guiaOff,logoImg:S.logoImg||'',firma:!!S.firma,letra:S.letra||'n',contraste:!!S.contraste,socios:[]};
     save();confirmBorrar=false;tab='resumen';render();toast('Datos borrados');
   },
   demo:function(){
     var base=[['María Fernanda Rojas','71234567',150,10,0],['Carlos Mamani','72345678',120,5,2],['Luz Quispe','73456789',150,15,1],['Jhonny Flores','74567890',200,28,0],['Daniela Suárez','75678901',120,25,0],['Rodrigo Vargas','76789012',150,1,3]];
     var prev=S;
-    S={negocio:'Gimnasio Fuerza Viva',pago:'QR Banco Unión o Tigo Money 71234567',qrImg:prev.qrImg||'',cajero:prev.cajero||'',tema:prev.tema||'esmeralda',modo:prev.modo||'auto',pin:prev.pin||'',sonido:prev.sonido!==false,compacto:!!prev.compacto,plantillas:prev.plantillas||{},lastBackup:prev.lastBackup||'',backupSnooze:prev.backupSnooze||'',licenciaHasta:prev.licenciaHasta,usados:prev.usados||[],campos:prev.campos||[],impMapa:prev.impMapa||{},usuarios:prev.usuarios||[],recordatorios:prev.recordatorios||{},guiaOff:!!prev.guiaOff,gastos:(function(){var g=[],k;for(k=3;k>=1;k--){var d=dueDate(CUR-k,5);var f=iso(d);g.push({id:'g'+uid().slice(1),fecha:f,concepto:'Alquiler del local',cat:'Alquiler',monto:300,metodo:'Transferencia'});g.push({id:'g'+uid().slice(1),fecha:f,concepto:'Luz e internet',cat:'Servicios (luz, agua, internet)',monto:85,metodo:'QR'});}g.push({id:'g'+uid().slice(1),fecha:iso(T),concepto:'Productos de limpieza',cat:'Insumos y limpieza',monto:40,metodo:'Efectivo'});return g;})(),socios:base.map(function(b,idx){
+    S={negocio:'Gimnasio Fuerza Viva',pago:'QR Banco Unión o Tigo Money 71234567',qrImg:prev.qrImg||'',cajero:prev.cajero||'',tema:prev.tema||'esmeralda',modo:prev.modo||'auto',pin:prev.pin||'',sonido:prev.sonido!==false,compacto:!!prev.compacto,plantillas:prev.plantillas||{},lastBackup:prev.lastBackup||'',backupSnooze:prev.backupSnooze||'',licenciaHasta:prev.licenciaHasta,usados:prev.usados||[],campos:prev.campos||[],impMapa:prev.impMapa||{},usuarios:prev.usuarios||[],recordatorios:prev.recordatorios||{},guiaOff:!!prev.guiaOff,logoImg:prev.logoImg||'',firma:!!prev.firma,letra:prev.letra||'n',contraste:!!prev.contraste,gastos:(function(){var g=[],k;for(k=3;k>=1;k--){var d=dueDate(CUR-k,5);var f=iso(d);g.push({id:'g'+uid().slice(1),fecha:f,concepto:'Alquiler del local',cat:'Alquiler',monto:300,metodo:'Transferencia'});g.push({id:'g'+uid().slice(1),fecha:f,concepto:'Luz e internet',cat:'Servicios (luz, agua, internet)',monto:85,metodo:'QR'});}g.push({id:'g'+uid().slice(1),fecha:iso(T),concepto:'Productos de limpieza',cat:'Insumos y limpieza',monto:40,metodo:'Efectivo'});return g;})(),socios:base.map(function(b,idx){
       var start=CUR-4,debe=b[4],pagos=[],i,lastPaid,dia=b[3];
       lastPaid=debe>0?CUR-debe:(dia%2===0?CUR-1:CUR);
       for(i=start;i<=lastPaid;i++){var d=dueDate(i,dia);if(d>T)d=T;pagos.push({mes:idxYm(i),fecha:iso(d),hora:'',monto:b[2],metodo:METODOS[(i+idx)%3],ref:'',cajero:'',verificado:true});}
