@@ -701,6 +701,7 @@ h2{font-size:12.5px;letter-spacing:.5px;margin:20px 2px 10px}
 .desk-actions .primary,.desk-actions summary{white-space:nowrap}
 /* ==========================================================================
    v20: recibo con marca, ajustes de lectura, reportes
+   v21: el aviso de respaldo ya no reaparece después de restaurar una copia
    ========================================================================== */
 [data-letra="g"] #app{zoom:1.12}
 [data-letra="mg"] #app{zoom:1.25}
@@ -740,7 +741,7 @@ button.sw.on::after{left:23px}
 <script>
 (function(){
 var KEY='cuotafacil_v1';
-var APP_VERSION='v20';
+var APP_VERSION='v21';
 var LIC_SECRET='CF_SCZ_36DEC315E15C';
 var LIC_GRACIA=1;
 var METODOS=['Efectivo','QR','Transferencia'];
@@ -3915,7 +3916,7 @@ var CF={
   confirmarSyncRecibido:function(){
     if(!incomingSync)return;
     if(!can('ajustes')&&S.socios.length){requirePin(CF.confirmarSyncRecibido,'ajustes');return;}
-    var lic=S.licenciaHasta,us=S.usados,qrLocal=S.qrImg,src=incomingSrc;
+    var lic=S.licenciaHasta,us=S.usados,qrLocal=S.qrImg,src=incomingSrc,bkLocal=S.lastBackup||'',snLocal=S.backupSnooze||'';
     if(!incomingSync.qrImg&&qrLocal)incomingSync.qrImg=qrLocal;
     if(!incomingSync.logoImg&&S.logoImg)incomingSync.logoImg=S.logoImg;
     if(incomingSync.licenciaHasta>lic)lic=incomingSync.licenciaHasta;
@@ -3924,6 +3925,10 @@ var CF={
     S=incomingSync;
     S.licenciaHasta=lic;
     S.usados=mergedUs;
+    /* v21: al restaurar un respaldo ya existe una copia de estos datos; en sincronización se conserva la fecha más reciente */
+    if(bkLocal>(S.lastBackup||''))S.lastBackup=bkLocal;
+    if(snLocal>(S.backupSnooze||''))S.backupSnooze=snLocal;
+    if(src!=='sync')S.lastBackup=iso(T);
     incomingSync=null;
     if(save()){
       pinUnlocked=false;incomingSrc='sync';
@@ -4818,7 +4823,8 @@ var CF={
   copiarMsg:function(id){var s=find(id);if(!s)return;copyText(msg(s),'Mensaje copiado al portapapeles');},
   descargarRespaldo:function(){
     try{
-      var blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+      var prevBk=S.lastBackup;S.lastBackup=iso(T);
+      var blob;try{blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});}catch(e2){S.lastBackup=prevBk;throw e2;}
       var a=document.createElement('a');
       a.href=URL.createObjectURL(blob);
       a.download='CuotaFacil_Respaldo_'+iso(T)+'.json';
@@ -4840,8 +4846,9 @@ var CF={
     reader.readAsText(f);
   },
   respaldo:function(){
+    S.lastBackup=iso(T);
     var t=JSON.stringify(S),b=$('bk');if(b)b.value=t;
-    S.lastBackup=iso(T);save(true);
+    save(true);
     copyText(t,'✓ Respaldo copiado (puedes pegarlo en WhatsApp)');
   },
   posponerRespaldo:function(){
