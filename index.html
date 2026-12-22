@@ -1511,7 +1511,7 @@ function initPWA(){
    Cada equipo guarda una copia por día de la semana (7 días) y aparte las imágenes.
    La sesión vive en su propia clave: no viaja en los respaldos ni en la sincronización.
    Las reglas de acceso están en firestore.rules: cada cuenta solo ve sus copias. */
-var NUBE_CFG={apiKey:'',projectId:''};
+var NUBE_CFG={apiKey:'AIzaSyC5_ZCupBAzd05UTgTrA9U5hkAGAX8EcOI',projectId:'cuotafacil-7829b'};
 var NUBE_URL={auth:'https://identitytoolkit.googleapis.com/v1',tok:'https://securetoken.googleapis.com/v1',db:'https://firestore.googleapis.com/v1'};
 var NUBE_KEY='cuotafacil_nube',NUBE_CADA=10*60000,NUBE_ESPERA=20000,NUBE_MAX=900000;
 var nubeModal='',nubeLista=null,nubeTok=null,nubeTokHasta=0,nubeSubiendo=false,nubeTimer=null,nubeError='';
@@ -1544,7 +1544,7 @@ function nubePedir(url,op){
   }).then(function(v){clearTimeout(t);return v;},function(e){clearTimeout(t);throw e;});
 }
 function nubeAuth(ruta,cuerpo){
-  return nubePedir(NUBE_URL.auth+'/accounts:'+ruta+'?key='+encodeURIComponent(NUBE_CFG.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)});
+  return nubePedir(NUBE_URL.auth+'/accounts:'+ruta+'?key='+encodeURIComponent(NUBE_CFG.apiKey),{method:'POST',headers:{'Content-Type':'application/json','X-Firebase-Locale':'es'},body:JSON.stringify(cuerpo)});
 }
 function nubeToken(){
   if(nubeTok&&Date.now()<nubeTokHasta)return Promise.resolve(nubeTok);
