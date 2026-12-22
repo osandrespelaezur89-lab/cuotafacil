@@ -1,0 +1,27 @@
+rules_version = '2';
+// Reglas de la copia en la nube de CuotaFácil.
+// Cada cuenta solo puede leer, escribir y borrar sus propias copias.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /negocios/{uid}/copias/{id} {
+      function propia() { return request.auth != null && request.auth.uid == uid; }
+      function copia(d) {
+        return id.matches('^[a-z0-9]{8}_[0-6]$')
+          && d.keys().hasOnly(['fecha', 'equipo', 'negocio', 'socios', 'pagos', 'datos'])
+          && d.fecha is int && d.socios is int && d.pagos is int
+          && d.equipo is string && d.equipo.size() <= 60
+          && d.negocio is string && d.negocio.size() <= 80
+          && d.datos is string && d.datos.size() <= 900000;
+      }
+      function imagenes(d) {
+        return id.matches('^[a-z0-9]{8}_img$')
+          && d.keys().hasOnly(['logo', 'qr'])
+          && d.logo is string && d.logo.size() <= 240000
+          && d.qr is string && d.qr.size() <= 120000;
+      }
+      allow read, delete: if propia();
+      allow create, update: if propia()
+        && (copia(request.resource.data) || imagenes(request.resource.data));
+    }
+  }
+}

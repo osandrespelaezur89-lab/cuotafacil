@@ -703,6 +703,7 @@ h2{font-size:12.5px;letter-spacing:.5px;margin:20px 2px 10px}
    v20: recibo con marca, ajustes de lectura, reportes
    v21: el aviso de respaldo ya no reaparece después de restaurar una copia
    v22: la app abre sin internet (necesita sw.js junto a esta página)
+   v23: copia automática en la nube, opcional, con cuenta por negocio (Firebase)
    ========================================================================== */
 [data-letra="g"] #app{zoom:1.12}
 [data-letra="mg"] #app{zoom:1.25}
@@ -742,7 +743,7 @@ button.sw.on::after{left:23px}
 <script>
 (function(){
 var KEY='cuotafacil_v1';
-var APP_VERSION='v22';
+var APP_VERSION='v23';
 var LIC_SECRET='CF_SCZ_36DEC315E15C';
 var LIC_GRACIA=1;
 var METODOS=['Efectivo','QR','Transferencia'];
@@ -1126,6 +1127,11 @@ function backupReminderInfo(){
   if(!S.socios.length)return null;
   var hoyStr=iso(T);
   if(S.backupSnooze===hoyStr)return null;
+  if(nubeActiva()&&N.ult){
+    var nd=nubeDias();
+    if(nd<7)return null;
+    return {dias:nd,texto:'La copia en la nube no se actualiza hace '+nd+' días. Conéctate a internet o descarga un respaldo.'};
+  }
   if(!S.lastBackup){
     return {dias:null,texto:'Aún no descargaste un respaldo. Guarda una copia en WhatsApp o Drive por seguridad.'};
   }
@@ -1500,6 +1506,182 @@ function initPWA(){
   }catch(e){}
 }
 
+/* ---------- Copia automática en la nube (Firebase, por REST) ----------
+   Opcional: nada sale del equipo hasta que el dueño crea su cuenta y acepta.
+   Cada equipo guarda una copia por día de la semana (7 días) y aparte las imágenes.
+   La sesión vive en su propia clave: no viaja en los respaldos ni en la sincronización.
+   Las reglas de acceso están en firestore.rules: cada cuenta solo ve sus copias. */
+var NUBE_CFG={apiKey:'',projectId:''};
+var NUBE_URL={auth:'https://identitytoolkit.googleapis.com/v1',tok:'https://securetoken.googleapis.com/v1',db:'https://firestore.googleapis.com/v1'};
+var NUBE_KEY='cuotafacil_nube',NUBE_CADA=10*60000,NUBE_ESPERA=20000,NUBE_MAX=900000;
+var nubeModal='',nubeLista=null,nubeTok=null,nubeTokHasta=0,nubeSubiendo=false,nubeTimer=null,nubeError='';
+var N=nubeLeer();
+function nubeLeer(){try{var o=JSON.parse(localStorage.getItem(NUBE_KEY)||'null');if(o&&typeof o==='object'&&o.uid&&o.refresh&&/^[a-z0-9]{8}$/.test(o.dev))return o;}catch(e){}return null;}
+function nubeGuardar(){try{if(N)localStorage.setItem(NUBE_KEY,JSON.stringify(N));else localStorage.removeItem(NUBE_KEY);}catch(e){}}
+function nubeHay(){return !!(NUBE_CFG.apiKey&&NUBE_CFG.projectId&&window.fetch);}
+function nubeActiva(){return nubeHay()&&!!N&&!N.caida;}
+function nubeDev(){
+  var a=new Uint8Array(8),t='',i;crypto.getRandomValues(a);
+  for(i=0;i<8;i++)t+='abcdefghijklmnopqrstuvwxyz0123456789'.charAt(a[i]%36);
+  return t;
+}
+function nubeEquipo(){
+  var u=navigator.userAgent||'';
+  return /iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Celular Android':/Windows/.test(u)?'Computadora Windows':/Mac/.test(u)?'Mac':'Otro equipo';
+}
+function nubeErr(cod){var e=new Error(cod);e.cod=cod;return e;}
+function nubePedir(url,op){
+  op=op||{};
+  var ctl=window.AbortController?new AbortController():null,t=ctl&&setTimeout(function(){ctl.abort();},30000);
+  if(ctl)op.signal=ctl.signal;
+  return fetch(url,op).catch(function(){throw nubeErr('RED');}).then(function(r){
+    return r.text().catch(function(){throw nubeErr('RED');}).then(function(x){
+      var j=null;try{j=x?JSON.parse(x):{};}catch(e){}
+      if(r.ok&&j)return j;
+      var m=j&&j.error&&(j.error.message||j.error.status);
+      var e2=nubeErr(String(m||'HTTP').split(/[ :]/)[0]);e2.http=r.status;throw e2;
+    });
+  }).then(function(v){clearTimeout(t);return v;},function(e){clearTimeout(t);throw e;});
+}
+function nubeAuth(ruta,cuerpo){
+  return nubePedir(NUBE_URL.auth+'/accounts:'+ruta+'?key='+encodeURIComponent(NUBE_CFG.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)});
+}
+function nubeToken(){
+  if(nubeTok&&Date.now()<nubeTokHasta)return Promise.resolve(nubeTok);
+  if(!N)return Promise.reject(nubeErr('SIN_CUENTA'));
+  var ses=N;
+  return nubePedir(NUBE_URL.tok+'/token?key='+encodeURIComponent(NUBE_CFG.apiKey),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(ses.refresh)}).then(function(j){
+    if(N!==ses)throw nubeErr('SIN_CUENTA');
+    nubeTok=j.id_token;nubeTokHasta=Date.now()+(Number(j.expires_in)||3600)*1000-120000;
+    if(j.refresh_token&&j.refresh_token!==N.refresh){N.refresh=j.refresh_token;nubeGuardar();}
+    return nubeTok;
+  }).catch(function(e){
+    if(N===ses&&/^(TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_NOT_FOUND|USER_DISABLED|INVALID_GRANT)/.test(e.cod||'')){N.caida=true;nubeGuardar();}
+    throw e;
+  });
+}
+function nubeDoc(ruta,op){
+  op=op||{};
+  return nubeToken().then(function(tk){
+    op.headers={'Authorization':'Bearer '+tk};if(op.body)op.headers['Content-Type']='application/json';
+    return nubePedir(NUBE_URL.db+'/projects/'+NUBE_CFG.projectId+'/databases/(default)/documents/negocios/'+encodeURIComponent(N.uid)+'/copias'+ruta,op);
+  });
+}
+function nubeEntrar(j,email){
+  var dev=(N&&N.dev)||nubeDev();
+  N={email:email,uid:j.localId,refresh:j.refreshToken,dev:dev,ult:0,h:'',hi:''};
+  nubeTok=j.idToken;nubeTokHasta=Date.now()+(Number(j.expiresIn)||3600)*1000-120000;nubeError='';nubeGuardar();
+}
+function nubeDatos(){var o=syncPayloadObj();delete o.lastBackup;delete o.backupSnooze;return JSON.stringify(o);}
+function nubeHash(t){var h=2166136261,i;for(i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(36)+'-'+t.length;}
+function nubeStr(v){return {stringValue:String(v)};}
+/* Sube la copia si hubo cambios. Sin clientes no sube nada, para no tapar una copia buena con una vacía. */
+function nubeSubir(forzar){
+  if(!nubeActiva()||nubeSubiendo||!S.socios.length||portalMode)return Promise.resolve(false);
+  var txt=nubeDatos(),h=nubeHash(txt),img=S.logoImg+'|'+S.qrImg,hi=nubeHash(img),ses=N,dia=iso(new Date());
+  if(!forzar&&h===N.h&&hi===N.hi)return Promise.resolve(false);
+  var nPag=0;S.socios.forEach(function(x){nPag+=x.pagos.length;});
+  var meta={fecha:{integerValue:String(Date.now())},equipo:nubeStr(nubeEquipo()),negocio:nubeStr(S.negocio),socios:{integerValue:String(S.socios.length)},pagos:{integerValue:String(nPag)}};
+  var logo=S.logoImg,qr=S.qrImg;
+  nubeSubiendo=true;
+  /* lookup confirma que la cuenta sigue existiendo: si se borró desde otro equipo, este no debe volver a crear copias */
+  return nubeToken().then(function(tk){return nubeAuth('lookup',{idToken:tk});}).catch(function(e){
+    if(N===ses&&/^(USER_NOT_FOUND|USER_DISABLED|TOKEN_EXPIRED|INVALID_ID_TOKEN)$/.test(e.cod||'')){N.caida=true;nubeTok=null;nubeGuardar();}
+    throw e;
+  }).then(function(){return encodeSyncPayloadAsync(syncPayloadObj());}).then(function(cod){
+    if(cod.length>NUBE_MAX)throw nubeErr('GRANDE');
+    meta.datos=nubeStr(cod);
+    return nubeDoc('/'+ses.dev+'_'+new Date().getDay(),{method:'PATCH',body:JSON.stringify({fields:meta})});
+  }).then(function(){
+    if(hi===ses.hi||(!ses.hi&&img==='|'))return;
+    return nubeDoc('/'+ses.dev+'_img',{method:'PATCH',body:JSON.stringify({fields:{logo:nubeStr(logo),qr:nubeStr(qr)}})});
+  }).then(function(){
+    nubeSubiendo=false;nubeError='';
+    if(N===ses){N.h=h;N.hi=hi;N.ult=Date.now();N.dia=dia;nubeGuardar();}
+    nubePintar();return true;
+  },function(e){
+    nubeSubiendo=false;nubeError=e.cod||'HTTP';
+    nubePintar();throw e;
+  });
+}
+function nubeProgramar(){
+  if(!nubeActiva()||nubeTimer)return;
+  nubeTimer=setTimeout(function(){nubeTimer=null;nubeSubir().catch(function(){});},Math.max(NUBE_ESPERA,(N.ult||0)+NUBE_CADA-Date.now()));
+}
+function nubeYa(){if(nubeTimer){clearTimeout(nubeTimer);nubeTimer=null;}nubeSubir().catch(function(){});}
+function nubePintar(){var el=$('nube_est');if(el)el.innerHTML=nubeEstado();}
+function nubeDias(){return N&&N.ult?Math.floor((Date.now()-N.ult)/864e5):null;}
+function nubeFecha(ms){var d=new Date(ms);return fmtDate(iso(d))+' '+pad(d.getHours())+':'+pad(d.getMinutes());}
+function nubeMsg(e){
+  var c=(e&&e.cod)||'';
+  if(c==='RED')return 'No hay conexión. Revisa tu internet e intenta otra vez.';
+  if(c==='EMAIL_EXISTS')return 'Ese correo ya tiene cuenta. Toca “Ya tengo cuenta”.';
+  if(/^(INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND)$/.test(c))return 'El correo o la contraseña no coinciden.';
+  if(/^(INVALID_EMAIL|MISSING_EMAIL)$/.test(c))return 'Escribe un correo válido.';
+  if(/^(WEAK_PASSWORD|PASSWORD_DOES_NOT_MEET_REQUIREMENTS|MISSING_PASSWORD)$/.test(c))return 'La contraseña debe tener al menos 8 caracteres.';
+  if(c==='TOO_MANY_ATTEMPTS_TRY_LATER')return 'Demasiados intentos. Espera unos minutos.';
+  if(c==='USER_DISABLED')return 'Esta cuenta está desactivada. Escribe a soporte.';
+  if(c==='GRANDE')return 'Tus datos son demasiado grandes para la nube. Usa “Descargar respaldo”.';
+  if(N&&N.caida)return 'La sesión terminó. Vuelve a entrar con tu correo y contraseña.';
+  return 'La nube no respondió bien. Intenta más tarde o usa “Descargar respaldo”.';
+}
+function nubeEstado(){
+  if(nubeSubiendo)return '⏳ Guardando copia…';
+  var u=N&&N.ult?'Última copia: <b>'+nubeFecha(N.ult)+'</b>':'Todavía no hay copia de este equipo'+(S.socios.length?'':' (primero agrega clientes)');
+  return u+(nubeError?'<br><span style="color:var(--bad)">'+esc(nubeMsg({cod:nubeError}))+'</span>':'');
+}
+function nubeCard(){
+  if(!nubeHay())return '';
+  var h='<h2>Copia automática en la nube</h2><div class="card">';
+  if(!N)return h+'<div class="sub">Si pierdes o cambias de celular, recuperas tus clientes y cobros con tu correo y contraseña. La copia se hace sola cuando hay internet.</div>'+
+    '<div class="actions"><button class="primary grow" onclick="CF.nubeAbrir(\'crear\')">Activar copia automática</button><button class="grow" onclick="CF.nubeAbrir(\'entrar\')">Ya tengo cuenta</button></div></div>';
+  if(N.caida)return h+'<div class="banner bad"><span>La copia automática está detenida: hay que volver a entrar con '+esc(N.email)+'.</span></div>'+
+    '<div class="actions"><button class="primary grow" onclick="CF.nubeAbrir(\'entrar\')">Volver a entrar</button><button onclick="CF.nubeSalir()">Quitar de este equipo</button></div></div>';
+  return h+'<div class="row-c"><div style="min-width:0;overflow-wrap:anywhere"><b>'+esc(N.email)+'</b><div class="sub" id="nube_est" role="status">'+nubeEstado()+'</div></div><span class="pill ok">'+ICO.check+' Activa</span></div>'+
+    '<div class="actions"><button class="primary grow" onclick="CF.nubeCopiarYa()">Guardar copia ahora</button><button class="grow" onclick="CF.nubeAbrir(\'copias\')">Recuperar una copia</button></div>'+
+    '<div class="actions" style="margin-top:4px"><button class="link" onclick="CF.nubeSalir()">Cerrar sesión</button><button class="link" style="color:var(--bad)" onclick="CF.nubeAbrir(\'borrar\')">Borrar mi cuenta y mis copias</button></div></div>';
+}
+function nubeModalHtml(){
+  var m=nubeModal,cab='<div class="overlay" onclick="if(event.target===this)CF.nubeCerrar()"><div class="sheet"><div class="sheet-handle"></div>';
+  var correo='<label for="nb_mail">Correo</label><input id="nb_mail" data-af type="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" value="'+esc(N?N.email:'')+'" placeholder="tucorreo@gmail.com">';
+  var clave=function(nueva){return '<label for="nb_pass">Contraseña'+(nueva?' (mínimo 8 caracteres)':'')+'</label><input id="nb_pass" type="password" maxlength="100" autocomplete="'+(nueva?'new':'current')+'-password">';};
+  var err='<div class="err" id="nb_err" role="alert"></div>';
+  if(m==='crear')return cab+'<h3>Activar copia automática</h3><div class="sub">Crea tu cuenta. Con ella recuperas tus datos en cualquier equipo.</div>'+correo+clave(true)+
+    '<label style="display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer;margin-top:14px"><input type="checkbox" id="nb_ok" style="width:22px;min-width:22px;min-height:22px"><span>Acepto que una copia de los datos de mi negocio (clientes, teléfonos y pagos) se guarde en internet, en Firebase de Google. Otros negocios no pueden verla. El administrador de CuotaFácil podría acceder a ella para darme soporte.</span></label>'+err+
+    '<div class="actions"><button class="primary grow" id="nb_btn" data-enter onclick="CF.nubeCrear()">Crear cuenta y guardar</button><button onclick="CF.nubeCerrar()">Cancelar</button></div><div class="actions" style="margin-top:4px"><button class="link" onclick="CF.nubeAbrir(\'entrar\')">Ya tengo cuenta</button></div></div></div>';
+  if(m==='entrar')return cab+'<h3>Entrar a mi cuenta</h3><div class="sub">Después de entrar podrás recuperar tus copias, y este equipo también guardará las suyas.</div>'+correo+clave(false)+err+
+    '<div class="actions"><button class="primary grow" id="nb_btn" data-enter onclick="CF.nubeLogin()">Entrar</button><button onclick="CF.nubeCerrar()">Cancelar</button></div><div class="actions" style="margin-top:4px"><button class="link" onclick="CF.nubeOlvido()">Olvidé mi contraseña</button></div></div></div>';
+  if(m==='borrar')return cab+'<h3>Borrar mi cuenta y mis copias</h3><div class="sub">Se borran de internet <b>todas</b> las copias de '+esc(N?N.email:'')+'. No se puede deshacer. Los datos de este equipo no se tocan.</div>'+clave(false)+err+
+    '<div class="actions"><button class="danger grow" id="nb_btn" onclick="CF.nubeBorrar()">Borrar todo de la nube</button><button onclick="CF.nubeCerrar()">Cancelar</button></div></div></div>';
+  return cab+'<h3>Recuperar una copia</h3><div class="sub">Hay una copia por día de uso, hasta 7 por equipo. Podrás revisarla antes de cargarla.</div>'+err+
+    (nubeLista===null?'<div class="sub" style="padding:14px 0">⏳ Buscando tus copias…</div>':!nubeLista.length?'<div class="sub" style="padding:14px 0">Todavía no hay copias en esta cuenta.</div>':
+    nubeLista.map(function(c,i){return '<div class="hist-item"><div style="min-width:0"><b>'+nubeFecha(c.fecha)+'</b><div class="xs">'+esc(c.negocio)+' · '+c.socios+' clientes · '+c.pagos+' pagos<br>'+esc(c.equipo)+(N&&c.dev===N.dev?' (este equipo)':'')+'</div></div><button style="min-height:38px;padding:4px 12px;font-size:13px;flex-shrink:0" onclick="CF.nubeRecuperar('+i+')">Recuperar</button></div>';}).join(''))+
+    '<div class="actions"><button style="width:100%" onclick="CF.nubeCerrar()">Cerrar</button></div></div></div>';
+}
+function nubeListar(){
+  var out=[],campos_='?pageSize=100'+['fecha','equipo','negocio','socios','pagos'].map(function(k){return '&mask.fieldPaths='+k;}).join('');
+  function pag(tk){
+    return nubeDoc(campos_+(tk?'&pageToken='+encodeURIComponent(tk):'')).then(function(j){
+      (j.documents||[]).forEach(function(d){
+        var f=d.fields||{},id=d.name.split('/').pop(),n=function(k){return Number(f[k]&&f[k].integerValue)||0;},t=function(k){return String((f[k]&&f[k].stringValue)||'');};
+        out.push({id:id,dev:id.slice(0,8),img:/_img$/.test(id),fecha:n('fecha'),socios:n('socios'),pagos:n('pagos'),equipo:t('equipo'),negocio:t('negocio')});
+      });
+      return j.nextPageToken?pag(j.nextPageToken):out;
+    });
+  }
+  return pag('');
+}
+/* Corre una acción del formulario: bloquea el botón y muestra el error sin borrar lo escrito */
+function nubeForm(fn){
+  var b=$('nb_btn'),e=$('nb_err');if(b){if(b.disabled)return;b.disabled=true;}if(e)e.textContent='';
+  fn().catch(function(x){
+    if(!x.cod&&window.console)console.error(x);
+    var e2=$('nb_err'),b2=$('nb_btn');if(e2)e2.textContent=x.txt||nubeMsg(x);if(b2)b2.disabled=false;
+  });
+}
+function nubeFalla(txt){var e=nubeErr('FORM');e.txt=txt;return Promise.reject(e);}
+function nubeCampos(){return {email:$('nb_mail')?$('nb_mail').value.trim().toLowerCase():'',password:$('nb_pass')?$('nb_pass').value:'',returnSecureToken:true};}
+
 /* ---------- Abrir sin internet ---------- */
 var sinInternet='';
 function initOffline(){
@@ -1521,6 +1703,7 @@ function save(silent){
   infoCache={};
   try{
     localStorage.setItem(KEY,JSON.stringify(S));
+    nubeProgramar();
     return true;
   }catch(e){
     if(!silent)toast('⚠️ No se pudo guardar (memoria llena o modo privado). Descarga un respaldo.');
@@ -2303,7 +2486,7 @@ function guiaPasos(){
     {ok:!!(S.pago||S.qrImg),t:'Agrega cómo te pagan',d:'Tu QR o número de cuenta va en cada aviso de cobro.',b:'Ir a Ajustes',fn:"CF.tab('ajustes')"},
     {ok:S.socios.length>0,t:'Registra o importa tus clientes',d:'Uno por uno o todos desde tu Excel.',b:'Agregar',fn:"CF.edit('new')"},
     {ok:hayPago,t:'Registra tu primer cobro',d:'El recibo sale listo para WhatsApp.',b:'Cobrar',fn:"CF.tab('cobrar')"},
-    {ok:!!S.lastBackup,t:'Guarda una copia de seguridad',d:'Por si se pierde o cambias de celular.',b:'Guardar',fn:'CF.descargarRespaldo()'}
+    {ok:!!S.lastBackup||(nubeActiva()&&!!N.ult),t:'Guarda una copia de seguridad',d:'Por si se pierde o cambias de celular.',b:'Guardar',fn:'CF.descargarRespaldo()'}
   ];
 }
 function guiaCard(){
@@ -3007,6 +3190,7 @@ function vAjustes(){
       pwaCard+
     '</div>'+
     '<div>'+
+      nubeCard()+
       '<h2>Campos personalizados</h2><div class="card"><div class="sub">Agrega los datos propios de tu negocio (horario, entrenador, peso, CI…). Aparecen en la ficha del socio, en la búsqueda, en el filtro y en los reportes, y se pueden llenar al importar tu Excel.</div>'+
         (campos().length?'<div style="margin-top:10px">'+campos().map(function(c){
           return '<div class="hist-item"><div><b>'+esc(c.nombre)+'</b><div class="xs">'+CAMPO_TIPOS[c.tipo]+(c.tipo==='lista'?': '+esc((c.opciones||[]).join(', ')):'')+'</div></div>'+
@@ -3032,7 +3216,7 @@ function vAjustes(){
         ?'<button class="grow" onclick="CF.abrirPin(\'change\')">Cambiar PIN</button><button class="danger grow" onclick="CF.abrirPin(\'remove\')">Quitar PIN</button>'
         :'<button class="primary grow" onclick="CF.abrirPin(\'set\')">🔒 Configurar PIN de 4 dígitos</button>')+'</div></div>'+
       '<h2>Zona de reinicio</h2><div class="card"><button class="danger" style="width:100%" onclick="CF.intentarBorrar()">'+(confirmBorrar?'⚠️ Toca otra vez para borrar todos los socios':'Borrar todos los datos')+'</button></div>'+
-      '<div class="ver-foot">CuotaFácil '+APP_VERSION+' · datos guardados solo en este dispositivo'+offlineTxt()+'</div>'+
+      '<div class="ver-foot">CuotaFácil '+APP_VERSION+(nubeActiva()?' · datos en este dispositivo y copia en la nube':' · datos guardados solo en este dispositivo')+offlineTxt()+'</div>'+
     '</div>'+
   '</div>';
 }
@@ -3643,6 +3827,7 @@ function modalKey(){
   if(promesaModal)return 'promesa-'+promesaModal;
   if(pinModalMode)return 'pin-'+pinModalMode;
   if(queueList.length)return 'cola-'+queueIdx;
+  if(nubeModal)return 'nube-'+nubeModal;
   if(licModal)return 'lic';
   if(payingGroup)return 'grupo';
   if(paying!==null)return 'pago-'+paying;
@@ -3667,6 +3852,7 @@ function cerrarModalActivo(){
   if(promesaModal)return CF.cerrarPromesa();
   if(pinModalMode)return CF.cerrarPin();
   if(queueList.length)return CF.cerrarCola();
+  if(nubeModal)return CF.nubeCerrar();
   if(licModal)return CF.cerrarLic();
   if(payingGroup)return CF.cerrarCobroGrupo();
   if(paying!==null)return CF.cerrarCobro();
@@ -3694,6 +3880,7 @@ function modalInner(){
   if(promesaModal)return promesaModalHtml();
   if(pinModalMode)return pinModalHtml();
   if(queueList.length)return queueModalHtml();
+  if(nubeModal)return nubeModalHtml();
   if(licModal)return licModalHtml();
   if(payingGroup)return groupPayModalHtml();
   if(paying!==null)return payModal();
@@ -4627,6 +4814,77 @@ var CF={
   },
   copiarRecibo:function(){if(lastReceiptText)copyText(lastReceiptText,'Comprobante copiado');},
   undo:function(){var f=undoFn;undoFn=null;$('toast').className='';if(f)f();},
+  nubeAbrir:function(m){
+    if(!can('ajustes'))return requirePin(function(){CF.nubeAbrir(m);},'ajustes');
+    nubeModal=m;nubeLista=null;render();
+    if(m!=='copias')return;
+    nubeListar().then(function(l){
+      nubeLista=l.filter(function(c){return !c.img&&c.fecha;}).sort(function(a,b){return b.fecha-a.fecha;});
+      nubeLista.img={};l.forEach(function(c){if(c.img)nubeLista.img[c.dev]=c.id;});
+      if(nubeModal==='copias')render();
+    }).catch(function(e){if(nubeModal!=='copias')return;if(N&&N.caida){nubeModal='';render();toast(nubeMsg(e));return;}var x=$('nb_err');if(x)x.textContent=nubeMsg(e);});
+  },
+  nubeCerrar:function(){nubeModal='';nubeLista=null;render();},
+  nubeCrear:function(){nubeForm(function(){
+    var c=nubeCampos();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email))return nubeFalla('Escribe un correo válido.');
+    if(c.password.length<8)return nubeFalla('La contraseña debe tener al menos 8 caracteres.');
+    if(!$('nb_ok').checked)return nubeFalla('Marca la casilla para aceptar que la copia se guarde en internet.');
+    return nubeAuth('signUp',c).then(function(j){
+      nubeEntrar(j,c.email);nubeModal='';render();
+      if(!S.socios.length){toast('✓ Cuenta creada. La copia empieza cuando agregues clientes.');return;}
+      return nubeSubir(true).then(function(){toast('✓ Copia automática activada');},function(e){toast('Cuenta creada, pero la copia falló: '+nubeMsg(e));});
+    });
+  });},
+  nubeLogin:function(){nubeForm(function(){
+    var c=nubeCampos();
+    if(!c.email||!c.password)return nubeFalla('Escribe tu correo y tu contraseña.');
+    return nubeAuth('signInWithPassword',c).then(function(j){
+      nubeEntrar(j,c.email);nubeProgramar();CF.nubeAbrir('copias');
+    });
+  });},
+  nubeOlvido:function(){nubeForm(function(){
+    var c=nubeCampos();
+    if(!c.email)return nubeFalla('Escribe tu correo arriba y vuelve a tocar “Olvidé mi contraseña”.');
+    return nubeAuth('sendOobCode',{requestType:'PASSWORD_RESET',email:c.email}).catch(function(e){if(e.cod!=='EMAIL_NOT_FOUND')throw e;}).then(function(){
+      return nubeFalla('Si ese correo tiene cuenta, te llegará un mensaje para cambiar la contraseña. Revisa también el correo no deseado.');
+    });
+  });},
+  nubeCopiarYa:function(){
+    if(!S.socios.length){toast('Primero agrega clientes para guardar una copia');return;}
+    var p=nubeSubir(true);nubePintar();
+    p.then(function(ok){if(ok)toast('✓ Copia guardada en la nube');}).catch(function(e){if(N&&N.caida)render();toast('⚠️ '+nubeMsg(e));});
+  },
+  nubeRecuperar:function(i){
+    var c=nubeLista&&nubeLista[i],im=c&&nubeLista.img[c.dev];if(!c)return;
+    nubeForm(function(){
+      return Promise.all([nubeDoc('/'+c.id),im?nubeDoc('/'+im).catch(function(){return null;}):null]).then(function(r){
+        var cod=r[0].fields.datos.stringValue;
+        return decodeSyncPayloadAsync(cod).then(function(st){
+          if(!st)return nubeFalla(typeof DecompressionStream==='undefined'?'Actualiza tu navegador para poder abrir esta copia.':'Esa copia está dañada. Prueba con otra.');
+          if(r[1]){var f=r[1].fields||{},w=clean({socios:[],logoImg:f.logo&&f.logo.stringValue,qrImg:f.qr&&f.qr.stringValue}).st;st.logoImg=w.logoImg;st.qrImg=w.qrImg;}
+          nubeModal='';nubeLista=null;incomingSync=st;incomingSrc='nube';render();
+        });
+      });
+    });
+  },
+  nubeSalir:function(){
+    if(!can('ajustes'))return requirePin(CF.nubeSalir,'ajustes');
+    N=null;nubeTok=null;nubeError='';if(nubeTimer){clearTimeout(nubeTimer);nubeTimer=null;}nubeGuardar();render();
+    toast('Sesión cerrada. Tus copias siguen en la nube.');
+  },
+  nubeBorrar:function(){nubeForm(function(){
+    var c=nubeCampos();
+    if(!c.password)return nubeFalla('Escribe tu contraseña para confirmar.');
+    if(nubeSubiendo)return nubeFalla('Se está guardando una copia. Intenta en unos segundos.');
+    return nubeAuth('signInWithPassword',{email:N.email,password:c.password,returnSecureToken:true}).then(function(j){
+      nubeTok=j.idToken;nubeTokHasta=Date.now()+3000000;nubeSubiendo=true;
+      return nubeListar().then(function(l){return Promise.all(l.map(function(d){return nubeDoc('/'+d.id,{method:'DELETE'});}));})
+        .then(function(){return nubeAuth('delete',{idToken:j.idToken});});
+    }).then(function(){
+      nubeSubiendo=false;N=null;nubeTok=null;nubeModal='';if(nubeTimer){clearTimeout(nubeTimer);nubeTimer=null;}nubeGuardar();render();toast('✓ Se borraron tu cuenta y tus copias de la nube');
+    },function(e){nubeSubiendo=false;throw e;});
+  });},
   abrirLic:function(){licModal=true;render();},
   cerrarLic:function(){licModal=false;render();},
   activarLic:function(){
@@ -4945,6 +5203,9 @@ if(hashIni.indexOf('#cuenta=')===0){
   applyTheme();
   initPWA();
   initOffline();
+  nubeProgramar();
+  window.addEventListener('online',nubeYa);
+  document.addEventListener('visibilitychange',function(){if(document.hidden&&N&&Date.now()-(N.ult||0)>120000)nubeYa();});
   if(S.socios.length&&stats(CUR).nVenc>0)tab='cobrar';
   render();
 }
