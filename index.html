@@ -702,6 +702,7 @@ h2{font-size:12.5px;letter-spacing:.5px;margin:20px 2px 10px}
 /* ==========================================================================
    v20: recibo con marca, ajustes de lectura, reportes
    v21: el aviso de respaldo ya no reaparece después de restaurar una copia
+   v22: la app abre sin internet (necesita sw.js junto a esta página)
    ========================================================================== */
 [data-letra="g"] #app{zoom:1.12}
 [data-letra="mg"] #app{zoom:1.25}
@@ -741,7 +742,7 @@ button.sw.on::after{left:23px}
 <script>
 (function(){
 var KEY='cuotafacil_v1';
-var APP_VERSION='v21';
+var APP_VERSION='v22';
 var LIC_SECRET='CF_SCZ_36DEC315E15C';
 var LIC_GRACIA=1;
 var METODOS=['Efectivo','QR','Transferencia'];
@@ -1498,6 +1499,16 @@ function initPWA(){
     if(link)link.href=URL.createObjectURL(blob);
   }catch(e){}
 }
+
+/* ---------- Abrir sin internet ---------- */
+var sinInternet='';
+function initOffline(){
+  if(!('serviceWorker' in navigator)||!/^https?:$/.test(window.location.protocol))return;
+  function lista(){sinInternet='ok';if(tab==='ajustes'&&!modalKey()&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||''))render();}
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){});
+  navigator.serviceWorker.ready.then(lista).catch(function(){});
+}
+function offlineTxt(){return sinInternet==='ok'?'<br>✓ Lista para abrir sin internet en este dispositivo':'';}
 
 function load(){
   try{
@@ -2929,7 +2940,7 @@ function vAjustesLimitado(lic){
     '<div class="actions"><button class="primary grow" onclick="CF.abrirLic()">Ingresar código de activación</button></div></div>'+
     '<div class="card"><b>Opciones del dueño</b><div class="sub" style="margin-top:4px">Tu usuario no puede cambiar la configuración, sincronizar ni restaurar respaldos.</div>'+
     '<div class="actions"><button class="grow" onclick="CF.abrirPin(\'unlock\')">🔓 Entrar como dueño</button>'+(usuarios().length?'<button class="grow" onclick="CF.cambiarUsuario()">Cambiar usuario</button>':'')+'</div></div>'+
-    '<div class="ver-foot">CuotaFácil '+APP_VERSION+'</div>';
+    '<div class="ver-foot">CuotaFácil '+APP_VERSION+offlineTxt()+'</div>';
 }
 function usuariosCard(){
   if(!esDueno())return '';
@@ -3021,7 +3032,7 @@ function vAjustes(){
         ?'<button class="grow" onclick="CF.abrirPin(\'change\')">Cambiar PIN</button><button class="danger grow" onclick="CF.abrirPin(\'remove\')">Quitar PIN</button>'
         :'<button class="primary grow" onclick="CF.abrirPin(\'set\')">🔒 Configurar PIN de 4 dígitos</button>')+'</div></div>'+
       '<h2>Zona de reinicio</h2><div class="card"><button class="danger" style="width:100%" onclick="CF.intentarBorrar()">'+(confirmBorrar?'⚠️ Toca otra vez para borrar todos los socios':'Borrar todos los datos')+'</button></div>'+
-      '<div class="ver-foot">CuotaFácil '+APP_VERSION+' · datos guardados solo en este dispositivo</div>'+
+      '<div class="ver-foot">CuotaFácil '+APP_VERSION+' · datos guardados solo en este dispositivo'+offlineTxt()+'</div>'+
     '</div>'+
   '</div>';
 }
@@ -4933,6 +4944,7 @@ if(hashIni.indexOf('#cuenta=')===0){
   checkUrlSync();
   applyTheme();
   initPWA();
+  initOffline();
   if(S.socios.length&&stats(CUR).nVenc>0)tab='cobrar';
   render();
 }
