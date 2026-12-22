@@ -986,6 +986,8 @@ html[data-estilo="plata"][data-mode="light"]{--l1:#0b0b0c;--l2:#46474b;--l3:#8b8
   [data-letra="mg"] .h5 button{padding-left:8px;padding-right:8px;min-width:0}
 }
 @media (max-width:360px){.met-grid{gap:6px}.met-box{padding:10px 2px}.met-box b{font-size:11.5px;letter-spacing:-.4px}}
+.eq-num{margin-top:12px;padding:12px 14px;border:1px dashed var(--line);border-radius:14px;background:var(--tile);text-align:center}
+.eq-num b{display:block;font-size:24px;letter-spacing:2px;margin-top:2px;user-select:all;-webkit-user-select:all}
 </style>
 </head>
 <body>
@@ -994,8 +996,11 @@ html[data-estilo="plata"][data-mode="light"]{--l1:#0b0b0c;--l2:#46474b;--l3:#8b8
 <script>
 (function(){
 var KEY='cuotafacil_v1';
-var APP_VERSION='v25';
-var LIC_SECRET='CF_SCZ_36DEC315E15C';
+var APP_VERSION='v26';
+/* Clave pública: solo sirve para comprobar códigos, no para crearlos */
+var LIC_PUB='d095fad2253086e6b24bbcd10df2f94c8f8dd30bfd9d148e6e070083fd54e028078f2b777a312a7d742d5b16d45b2c0ceca80c9ab0b969850db501e8582966ae';
+var LIC_WA='59177147354';
+var EQ_KEY='cuotafacil_equipo';
 var LIC_GRACIA=1;
 var METODOS=['Efectivo','QR','Transferencia'];
 
@@ -1517,25 +1522,111 @@ function dueDate(i,dia){var y=Math.floor(i/12),m=i%12,dim=new Date(y,m+1,0).getD
 function uid(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 
 /* ---------- Licencia / Suscripción Offline ---------- */
-function hashCode(str){
-  var h=2166136261,i;
-  for(i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}
-  return (h>>>0).toString(36).toUpperCase().padStart(6,'0').slice(0,6);
+/* ---------- Firma de códigos (ECDSA P-256 + SHA-256) ----------
+   Se hace aquí mismo, sin WebCrypto, para que funcione igual al abrir el archivo desde el teléfono.
+   Código: CF2-AAAAMMDD-<103 letras y números>, firmado para un solo equipo. */
+var LB=function(h){return BigInt('0x'+h);},L0=LB('0'),L1=LB('1'),L2=LB('2'),L3=LB('3'),L4=LB('4'),L8=LB('8');
+var LP=LB('ffffffff00000001000000000000000000000000ffffffffffffffffffffffff'),
+    LN=LB('ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
+    LG=[LB('6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'),LB('4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5'),L1];
+var ALFA='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function lmod(a,m){var r=a%m;return r<L0?r+m:r;}
+function linv(a,m){var x=lmod(a,m),y=m,u=L1,v=L0,q,t;while(x>L1){q=y/x;t=y-q*x;y=x;x=t;t=v-q*u;v=u;u=t;}return lmod(u,m);}
+function ldbl(p){
+  if(!p||p[1]===L0)return null;
+  var d=lmod(p[2]*p[2],LP),g=lmod(p[1]*p[1],LP),b=lmod(p[0]*g,LP),a=lmod(L3*(p[0]-d)*(p[0]+d),LP);
+  var x=lmod(a*a-L8*b,LP);
+  return [x,lmod(a*(L4*b-x)-L8*g*g,LP),lmod(L2*p[1]*p[2],LP)];
 }
+function ladd(p,q){
+  if(!p)return q;if(!q)return p;
+  var z1=lmod(p[2]*p[2],LP),z2=lmod(q[2]*q[2],LP),u1=lmod(p[0]*z2,LP),u2=lmod(q[0]*z1,LP),
+      s1=lmod(p[1]*q[2]*z2,LP),s2=lmod(q[1]*p[2]*z1,LP);
+  if(u1===u2)return s1===s2?ldbl(p):null;
+  var h=lmod(u2-u1,LP),r=lmod(s2-s1,LP),h2=lmod(h*h,LP),h3=lmod(h*h2,LP),v=lmod(u1*h2,LP),x=lmod(r*r-h3-L2*v,LP);
+  return [x,lmod(r*(v-x)-s1*h3,LP),lmod(h*p[2]*q[2],LP)];
+}
+function lmul(k,p){var r=null,b=k.toString(2),i;for(i=0;i<b.length;i++){r=ldbl(r);if(b.charAt(i)==='1')r=ladd(r,p);}return r;}
+function lafin(p){var z=linv(p[2],LP),z2=lmod(z*z,LP);return [lmod(p[0]*z2,LP),lmod(p[1]*z2*z,LP)];}
+var LK=(function(){var k=[],n=2,i,p,f;while(k.length<64){p=true;for(i=2;i*i<=n;i++)if(n%i===0){p=false;break;}if(p){f=Math.pow(n,1/3);k.push(((f-Math.floor(f))*4294967296)|0);}n++;}return k;})();
+function lsha(s){
+  /* solo recibe texto ASCII */
+  var H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],n=s.length,N=((n+8)>>6)*16+16,M=[],i,j,t;
+  for(i=0;i<N;i++)M[i]=0;
+  for(i=0;i<n;i++)M[i>>2]|=s.charCodeAt(i)<<(24-(i%4)*8);
+  M[n>>2]|=0x80<<(24-(n%4)*8);M[N-1]=n*8;
+  function rr(x,k){return (x>>>k)|(x<<(32-k));}
+  for(j=0;j<N;j+=16){
+    var w=M.slice(j,j+16),h=H.slice();
+    for(t=0;t<64;t++){
+      if(t>15){var a=w[t-15],b=w[t-2];w[t]=(w[t-16]+(rr(a,7)^rr(a,18)^(a>>>3))+w[t-7]+(rr(b,17)^rr(b,19)^(b>>>10)))|0;}
+      var t1=(h[7]+(rr(h[4],6)^rr(h[4],11)^rr(h[4],25))+((h[4]&h[5])^(~h[4]&h[6]))+LK[t]+w[t])|0,
+          t2=((rr(h[0],2)^rr(h[0],13)^rr(h[0],22))+((h[0]&h[1])^(h[0]&h[2])^(h[1]&h[2])))|0;
+      h=[(t1+t2)|0,h[0],h[1],h[2],(h[3]+t1)|0,h[4],h[5],h[6]];
+    }
+    for(i=0;i<8;i++)H[i]=(H[i]+h[i])|0;
+  }
+  return H.map(function(x){return (x>>>0).toString(16).padStart(8,'0');}).join('');
+}
+function lmsg(eq,hasta){return 'CuotaFacil|CF2|'+eq+'|'+hasta;}
+function lverif(eq,hasta,firma,pub){
+  var v=L0,i,MX=LB('1'+'0'.repeat(64));
+  for(i=0;i<firma.length;i++)v=v*LB('20')+BigInt(ALFA.indexOf(firma.charAt(i)));
+  if(v>=MX*MX)return false;
+  var r=v/MX,s=v%MX;
+  if(r<=L0||r>=LN||s<=L0||s>=LN)return false;
+  var w=linv(s,LN),e=LB(lsha(lmsg(eq,hasta))),q=[LB(pub.slice(0,64)),LB(pub.slice(64)),L1];
+  var p=ladd(lmul(lmod(e*w,LN),LG),lmul(lmod(r*w,LN),q));
+  return !!p&&lmod(lafin(p)[0],LN)===r;
+}
+/* Número de equipo: 7 caracteres al azar y 1 de control, para detectar errores al copiarlo */
+function eqCtl(b){var t=0,i;for(i=0;i<7;i++)t+=ALFA.indexOf(b.charAt(i))*(2*i+1);return ALFA.charAt(t%32);}
+function eqNorm(x){x=String(x||'').toUpperCase().replace(/[^0-9A-Z]/g,'').replace(/O/g,'0').replace(/[IL]/g,'1');return /^[0-9A-HJKMNP-TV-Z]{8}$/.test(x)&&eqCtl(x)===x.charAt(7)?x:'';}
+function eqFmt(x){return x.slice(0,4)+'-'+x.slice(4);}
+/* Encuentra el código aunque venga dentro del mensaje completo, con saltos de línea o asteriscos */
+function cod2(raw){
+  var m=/CF2(\d{4})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])([0-9A-HJKMNP-TV-Z]{103})/.exec(String(raw||'').toUpperCase().replace(/[^0-9A-Z]/g,''));
+  return m?{hasta:m[1]+'-'+m[2]+'-'+m[3],firma:m[4],code:'CF2-'+m[1]+m[2]+m[3]+'-'+m[4]}:null;
+}
+
+/* La suscripción es de este equipo y se guarda aparte: no viaja en respaldos, sincronización ni nube.
+   EQ={id, base, tipo:'prueba'|'previa', cod}. "previa" = fecha que ya tenía antes de la v26. */
+var EQ=null,eqCod=null;
+function eqNuevo(){
+  var a=new Uint8Array(7),t='',i;crypto.getRandomValues(a);
+  for(i=0;i<7;i++)t+=ALFA.charAt(a[i]%32);
+  return t+eqCtl(t);
+}
+function eqGuardar(){try{localStorage.setItem(EQ_KEY,JSON.stringify(EQ));}catch(e){}}
+function eqCargar(habia){
+  var o=null;
+  try{o=JSON.parse(localStorage.getItem(EQ_KEY));}catch(e){}
+  if(o&&eqNorm(o.id)===o.id&&RE_DATE.test(String(o.base)))EQ={id:o.id,base:o.base,tipo:o.tipo==='previa'?'previa':'prueba',cod:String(o.cod||'').slice(0,130)};
+  else{
+    var previa=habia&&RE_DATE.test(S.licenciaHasta);
+    EQ={id:eqNuevo(),base:previa?S.licenciaHasta:iso(addDays(T,15)),tipo:previa?'previa':'prueba',cod:''};
+    eqGuardar();
+  }
+  eqCod=EQ.cod?verificarCodigo(EQ.cod):null;
+  S.licenciaHasta=licHasta();
+}
+function licHasta(){return eqCod&&eqCod.hasta>EQ.base?eqCod.hasta:EQ.base;}
 function verificarCodigo(raw){
-  var c=String(raw||'').trim().toUpperCase();
-  var m=/^CF-(\d{4})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])-([A-Z0-9]{6})$/.exec(c);
-  if(!m)return null;
-  var fecha=m[1]+'-'+m[2]+'-'+m[3];
-  var esperado=hashCode(fecha+'|'+LIC_SECRET);
-  if(m[4]!==esperado)return null;
-  return {code:c,hasta:fecha};
+  var c=cod2(raw);
+  return c&&lverif(EQ.id,c.hasta,c.firma,LIC_PUB)?c:null;
+}
+/* Datos traídos de otro equipo: una prueba nueva no alarga una suscripción que ya terminó */
+function eqAlRestaurar(hasta){
+  if(EQ.tipo==='prueba'&&RE_DATE.test(String(hasta||''))){
+    var h=hasta<iso(T)?iso(T):hasta;
+    if(h<EQ.base){EQ.base=h;eqGuardar();}
+  }
+}
+function pedirCodigoUrl(){
+  return 'https://wa.me/'+LIC_WA+'?text='+encodeURIComponent('Hola, quiero activar CuotaFácil.\nNegocio: '+S.negocio+'\nNúmero de equipo: '+eqFmt(EQ.id));
 }
 function licStatus(){
-  if(!S.licenciaHasta||!RE_DATE.test(S.licenciaHasta)){
-    S.licenciaHasta=iso(addDays(T,15));
-    save(true);
-  }
+  S.licenciaHasta=licHasta();
   var p=S.licenciaHasta.split('-').map(Number);
   var lim=new Date(p[0],p[1]-1,p[2]);
   var diff=Math.round((lim-T)/864e5);
@@ -1972,11 +2063,12 @@ function initOffline(){
 function offlineTxt(){return sinInternet==='ok'?'<br>✓ Lista para abrir sin internet en este dispositivo':'';}
 
 function load(){
+  var habia=false;
   try{
     var r=localStorage.getItem(KEY);
-    if(r){var c=clean(JSON.parse(r));if(c)S=c.st;}
+    if(r){var c=clean(JSON.parse(r));if(c){S=c.st;habia=true;}}
   }catch(e){}
-  if(!S.licenciaHasta){S.licenciaHasta=iso(addDays(T,15));save(true);}
+  eqCargar(habia);
 }
 function save(silent){
   infoCache={};
@@ -3992,9 +4084,13 @@ function payModal(){
 function licModalHtml(){
   var lic=licStatus();
   return '<div class="overlay" onclick="if(event.target===this)CF.cerrarLic()"><div class="sheet"><div class="sheet-handle"></div><h3>Suscripción CuotaFácil</h3>'+
-    '<div class="sub">Estado actual: <b>'+(lic.blocked?'Vencida':'Activa hasta el '+fmtDate(lic.hasta))+'</b>. Pide tu código de renovación por WhatsApp y pégalo aquí.</div>'+
-    '<label for="lic_code">Código de activación</label><input id="lic_code" data-af data-af-touch autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CF-20261231-XXXXXX" style="text-transform:uppercase;font-weight:700">'+
+    '<div class="sub">Estado actual: <b>'+(lic.blocked?'Vencida':'Activa hasta el '+fmtDate(lic.hasta))+'</b>.</div>'+
+    '<div class="eq-num"><div class="xs">Número de este equipo</div><b>'+eqFmt(EQ.id)+'</b></div>'+
+    '<div class="sub" style="margin-top:8px">1. Pide tu código por WhatsApp. El mensaje ya lleva este número.<br>2. Copia el mensaje que te respondan y pégalo aquí completo.</div>'+
+    '<div class="actions"><a class="btn wa grow" target="_blank" rel="noopener" href="'+pedirCodigoUrl()+'">'+ICO.wa+' Pedir mi código</a><button onclick="CF.copiarEquipo()">'+ICO.copy+' Copiar número</button></div>'+
+    '<label for="lic_code">Código de activación</label><textarea id="lic_code" data-af data-af-touch autocomplete="off" autocapitalize="off" spellcheck="false" rows="3" placeholder="CF2-20270131-…" style="min-height:84px;font-weight:600;word-break:break-all"></textarea>'+
     '<div class="err" id="lic_err" role="alert"></div>'+
+    '<div class="xs" style="margin-top:6px">El código sirve solo en este equipo. Si usas la app en otro celular o computadora, abre esta misma pantalla allí y pide el suyo.</div>'+
     '<div class="actions"><button class="primary grow" data-enter onclick="CF.activarLic()">Activar suscripción</button><button onclick="CF.cerrarLic()">Cerrar</button></div></div></div>';
 }
 
@@ -4458,14 +4554,14 @@ var CF={
   confirmarSyncRecibido:function(){
     if(!incomingSync)return;
     if(!can('ajustes')&&S.socios.length){requirePin(CF.confirmarSyncRecibido,'ajustes');return;}
-    var lic=S.licenciaHasta,us=S.usados,qrLocal=S.qrImg,src=incomingSrc,bkLocal=S.lastBackup||'',snLocal=S.backupSnooze||'';
+    var us=S.usados,qrLocal=S.qrImg,src=incomingSrc,bkLocal=S.lastBackup||'',snLocal=S.backupSnooze||'';
     if(!incomingSync.qrImg&&qrLocal)incomingSync.qrImg=qrLocal;
     if(!incomingSync.logoImg&&S.logoImg)incomingSync.logoImg=S.logoImg;
-    if(incomingSync.licenciaHasta>lic)lic=incomingSync.licenciaHasta;
+    eqAlRestaurar(incomingSync.licenciaHasta);
     var mergedUs=us.slice();
     (incomingSync.usados||[]).forEach(function(c){if(mergedUs.indexOf(c)===-1)mergedUs.push(c);});
     S=incomingSync;
-    S.licenciaHasta=lic;
+    S.licenciaHasta=licHasta();
     S.usados=mergedUs;
     /* v21: al restaurar un respaldo ya existe una copia de estos datos; en sincronización se conserva la fecha más reciente */
     if(bkLocal>(S.lastBackup||''))S.lastBackup=bkLocal;
@@ -5230,14 +5326,20 @@ var CF={
   });},
   abrirLic:function(){licModal=true;render();},
   cerrarLic:function(){licModal=false;render();},
+  copiarEquipo:function(){copyText(eqFmt(EQ.id),'Número de equipo copiado');},
   activarLic:function(){
-    var raw=$('lic_code').value,e=$('lic_err');
+    var raw=$('lic_code').value,e=$('lic_err'),c=cod2(raw);
+    if(!raw.trim()){e.textContent='Pega aquí el código que te enviaron.';return;}
+    if(!c){
+      e.textContent=/CF-?\d{8}-?[A-Z0-9]{6}(?![A-Z0-9])/i.test(raw)?'Ese código es del formato anterior y ya no funciona. Pide uno nuevo con el número de este equipo.':(/CF2/i.test(raw)?'El código está incompleto. Copia el mensaje completo y vuelve a pegarlo.':'No se encontró un código. Copia el mensaje completo y vuelve a pegarlo.');
+      return;
+    }
     var v=verificarCodigo(raw);
-    if(!v){e.textContent='Código inválido. Verifica las letras y guiones.';return;}
-    if(S.usados.indexOf(v.code)>-1){e.textContent='Este código ya fue utilizado anteriormente.';return;}
-    if(v.hasta<=S.licenciaHasta&&v.hasta<iso(T)){e.textContent='Este código corresponde a una fecha pasada.';return;}
-    S.usados.push(v.code);
-    if(v.hasta>S.licenciaHasta)S.licenciaHasta=v.hasta;
+    if(!v){e.textContent='Este código no es válido para este equipo. Revisa que lo hayan creado con el número '+eqFmt(EQ.id)+'.';return;}
+    if(v.hasta<iso(T)){e.textContent='Este código corresponde a una fecha pasada.';return;}
+    if(v.hasta<=licHasta()){e.textContent='Tu suscripción ya está activa hasta el '+fmtDate(licHasta())+'.';return;}
+    EQ.cod=v.code;eqCod=v;eqGuardar();
+    S.licenciaHasta=licHasta();
     save();licModal=false;render();toast('✓ Suscripción activa hasta el '+fmtDate(v.hasta));
   },
   imp:function(){importing=true;render();},
@@ -5504,7 +5606,7 @@ var CF={
   }
 };
 window.CF=CF;
-window.__CF_TEST={can:can,puntualidad:puntualidad,ingresosMes:ingresosMes,altasBajasMes:altasBajasMes,cuentaPayload:cuentaPayload,cuentaMsg:cuentaMsg,usuarioActual:function(){return usuarioActual;},valorParaCampo:valorParaCampo,extrasDe:extrasDe,listaSocios:function(){return listaSocios();},impLast:function(){return impLast;},parseImport:parseImport,parseFlexDate:parseFlexDate,tarifaMes:tarifaMes,isPausado:isPausado,parseMonto:parseMonto,csvSafe:csvSafe,clean:clean,decodeSyncPayloadAsync:decodeSyncPayloadAsync,encodeSyncPayloadAsync:encodeSyncPayloadAsync,saldoMes:saldoMes,tab:function(){return tab;},S:function(){return S;},info:info,msg:msg,receiptMsg:receiptMsg,nextMes:nextMes,waLink:waLink,stats:stats,CUR:function(){return CUR;},idxLabel:idxLabel,montoMes:montoMes,checkDay:checkDay,verificarCodigo:verificarCodigo,hashCode:hashCode,fmt:fmt,fmtDate:fmtDate};
+window.__CF_TEST={can:can,puntualidad:puntualidad,ingresosMes:ingresosMes,altasBajasMes:altasBajasMes,cuentaPayload:cuentaPayload,cuentaMsg:cuentaMsg,usuarioActual:function(){return usuarioActual;},valorParaCampo:valorParaCampo,extrasDe:extrasDe,listaSocios:function(){return listaSocios();},impLast:function(){return impLast;},parseImport:parseImport,parseFlexDate:parseFlexDate,tarifaMes:tarifaMes,isPausado:isPausado,parseMonto:parseMonto,csvSafe:csvSafe,clean:clean,decodeSyncPayloadAsync:decodeSyncPayloadAsync,encodeSyncPayloadAsync:encodeSyncPayloadAsync,saldoMes:saldoMes,tab:function(){return tab;},S:function(){return S;},info:info,msg:msg,receiptMsg:receiptMsg,nextMes:nextMes,waLink:waLink,stats:stats,CUR:function(){return CUR;},idxLabel:idxLabel,montoMes:montoMes,checkDay:checkDay,verificarCodigo:verificarCodigo,EQ:function(){return EQ;},licStatus:licStatus,fmt:fmt,fmtDate:fmtDate};
 
 function checkDay(){
   var n=new Date();
