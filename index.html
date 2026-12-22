@@ -776,6 +776,12 @@ header.mob-head{background:none;border-bottom:0;padding:14px 16px 12px}
 .mob-head .head-right{flex-shrink:0}
 .mob-head .lic-chip{white-space:nowrap}
 .mob-head .lic-chip.ok{display:none}
+.ayuda-t{display:flex;gap:12px;align-items:flex-start}
+.ayuda-t .sub{margin-top:2px}
+.h-ayuda{text-decoration:none}
+.nav-foot .nav-ayuda{width:100%;justify-content:center;font-size:13px;min-height:40px;margin-bottom:10px}
+.login-ayuda{text-align:center;margin-top:16px;font-size:14px}
+.login-ayuda a{color:var(--acc);display:inline-flex;align-items:center;gap:6px;min-height:40px}
 .mob-head .brand{font-size:12.5px;font-weight:500;color:var(--sub);letter-spacing:0;margin-bottom:1px}
 .mob-head .biz{font-size:16px;font-weight:600;color:var(--tx);max-width:none}
 .mode-btn{background:var(--tile);border:1px solid var(--line);border-radius:var(--rb);width:42px;height:42px;min-height:42px}
@@ -999,7 +1005,7 @@ html[data-estilo="plata"][data-mode="light"]{--l1:#0b0b0c;--l2:#46474b;--l3:#8b8
 <script>
 (function(){
 var KEY='cuotafacil_v1';
-var APP_VERSION='v27';
+var APP_VERSION='v28';
 /* Clave pública: solo sirve para comprobar códigos, no para crearlos */
 var LIC_PUB='d095fad2253086e6b24bbcd10df2f94c8f8dd30bfd9d148e6e070083fd54e028078f2b777a312a7d742d5b16d45b2c0ceca80c9ab0b969850db501e8582966ae';
 var LIC_WA='59177147354';
@@ -1175,6 +1181,7 @@ var ICO={
   socios:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
   cobrar:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>',
   ajustes:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  ayuda:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M10 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.1-2.5 3.5"/><path d="M12.5 16.2h.01"/></svg>',
   wa:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
   check:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
   clock:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
@@ -1627,6 +1634,14 @@ function eqAlRestaurar(hasta){
 }
 function pedirCodigoUrl(){
   return 'https://wa.me/'+LIC_WA+'?text='+encodeURIComponent('Hola, quiero activar CuotaFácil.\nNegocio: '+S.negocio+'\nNúmero de equipo: '+eqFmt(EQ.id));
+}
+/* Ayuda: abre el WhatsApp de CuotaFácil con los datos que hacen falta para dar soporte */
+function ayudaUrl(){
+  return 'https://wa.me/'+LIC_WA+'?text='+encodeURIComponent('Hola, necesito ayuda con CuotaFácil.\nNegocio: '+S.negocio+'\nNúmero de equipo: '+eqFmt(EQ.id)+'\nVersión: '+APP_VERSION+'\n\nMi consulta: ');
+}
+function ayudaCard(){
+  return '<div class="card"><div class="ayuda-t"><span class="ph-ic acc">'+ICO.wa+'</span><div><b>¿Necesitas ayuda?</b><div class="sub">Escríbenos por WhatsApp o llámanos al '+LIC_WA.slice(3)+' ante cualquier duda o problema.</div></div></div>'+
+    '<div class="actions"><a class="btn wa grow" target="_blank" rel="noopener" href="'+ayudaUrl()+'">'+ICO.wa+' Escribir por WhatsApp</a><a class="btn" href="tel:+'+LIC_WA+'">Llamar</a></div></div>';
 }
 function licStatus(){
   S.licenciaHasta=licHasta();
@@ -3536,6 +3551,7 @@ function vCobrar(){
 function vAjustesLimitado(lic){
   return '<div class="card"><div class="row-c"><div><b>Suscripción CuotaFácil</b><div class="sub">'+(lic.blocked?'Vencida el ':'Activa hasta el ')+fmtDate(lic.hasta)+'</div></div></div>'+
     '<div class="actions"><button class="primary grow" onclick="CF.abrirLic()">Ingresar código de activación</button></div></div>'+
+    ayudaCard()+
     '<div class="card"><b>Opciones del dueño</b><div class="sub" style="margin-top:4px">Tu usuario no puede cambiar la configuración, sincronizar ni restaurar respaldos.</div>'+
     '<div class="actions"><button class="grow" onclick="CF.abrirPin(\'unlock\')">🔓 Entrar como dueño</button>'+(usuarios().length?'<button class="grow" onclick="CF.cambiarUsuario()">Cambiar usuario</button>':'')+'</div></div>'+
     '<div class="ver-foot">CuotaFácil '+APP_VERSION+offlineTxt()+'</div>';
@@ -3593,6 +3609,7 @@ function vAjustes(){
       '<div class="card"><div class="row-c"><div><b>Suscripción CuotaFácil</b><div class="sub">'+(lic.blocked?'Vencida el ':'Activa hasta el ')+fmtDate(lic.hasta)+'</div></div>'+
         '<span class="pill '+(lic.blocked?'venc':(lic.warn?'pronto':'ok'))+'">'+(lic.blocked?ICO.alert+' Vencida':ICO.check+' Activa')+'</span></div>'+
         '<div class="actions"><button class="primary grow" onclick="CF.abrirLic()">Ingresar código de activación</button></div></div>'+
+    ayudaCard()+
       '<div class="card"><div style="font-weight:800;margin-bottom:4px">Personalización y negocio</div>'+
         '<label style="margin-top:8px">Estilo de la app</label><div class="estilos">'+muestras+'</div>'+
         '<label>Claro u oscuro</label>'+
@@ -3881,6 +3898,7 @@ function loginModalHtml(){
       '<div class="err" id="login_err" role="alert"></div>'+
       '<div class="actions"><button class="primary grow" data-enter onclick="CF.confirmarLogin()">Entrar</button><button onclick="CF.loginElegir(null)">← Volver</button></div>';
   }
+  h+='<div class="login-ayuda"><a target="_blank" rel="noopener" href="'+ayudaUrl()+'">'+ICO.wa+' Ayuda por WhatsApp</a></div>';
   return h+'</div></div>';
 }
 function userModalHtml(){
@@ -3922,7 +3940,7 @@ function nav(){
         b('ajustes',ICO.ajustes,'Ajustes').replace('class="','class="n-aj ')+
       '</div>'+
     '</div>'+
-    '<div class="nav-foot"><button type="button" class="lic-chip '+chipCls+'" onclick="CF.abrirLic()">'+chipTxt+'</button></div>'+
+    '<div class="nav-foot"><a class="btn nav-ayuda" target="_blank" rel="noopener" href="'+ayudaUrl()+'">'+ICO.wa+' Ayuda por WhatsApp</a><button type="button" class="lic-chip '+chipCls+'" onclick="CF.abrirLic()">'+chipTxt+'</button></div>'+
   '</nav>'+(est()==='azul'?'<button type="button" class="nav-ent" onclick="CF.abrirEntrada()"'+(lic.blocked?' disabled':'')+'>'+ICO.entrada+'Entrada</button>':'');
 }
 
@@ -4387,7 +4405,7 @@ function render(){
   $('app').innerHTML=
     '<header class="mob-head">'+
       '<div class="brand-wrap"><div class="brand-logo"><svg width="38" height="38" viewBox="0 0 64 64" style="width:38px;height:38px;display:block;flex-shrink:0" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="cfGradMob" x1="8" y1="54" x2="56" y2="10" gradientUnits="userSpaceOnUse"><stop offset="0%" style="stop-color:var(--l1)"/><stop offset="50%" style="stop-color:var(--l2)"/><stop offset="100%" style="stop-color:var(--l3)"/></linearGradient><linearGradient id="cfCheckMob" x1="18" y1="42" x2="58" y2="8" gradientUnits="userSpaceOnUse"><stop offset="0%" style="stop-color:var(--l4)"/><stop offset="55%" style="stop-color:var(--l5)"/><stop offset="100%" style="stop-color:var(--l6)"/></linearGradient></defs><path d="M47.5 14.2A23 23 0 1 0 53.8 36.5" stroke="url(#cfGradMob)" stroke-width="7" stroke-linecap="round"/><path d="M21 32.5L29.5 41L51.5 16.5" stroke="url(#cfCheckMob)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M41.5 14.5H53.5V26.5" stroke="url(#cfCheckMob)" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="brand">CuotaFácil</div><div class="biz biz-mob">'+esc(S.negocio)+'</div></div></div>'+
-      '<div class="head-right"><button type="button" class="mode-btn h-aj" onclick="CF.tab(\'ajustes\')" aria-label="Ajustes">'+ICO.ajustes+'</button><button type="button" class="mode-btn h-sync" onclick="CF.abrirSync()" title="Sincronizar Laptop y Teléfono" aria-label="Sincronizar Laptop y Teléfono">'+ICO.sync+'</button><button type="button" class="mode-btn opt" onclick="CF.toggleSonido()" title="Activar/apagar sonido de caja" aria-label="'+(S.sonido!==false?'Silenciar sonido de caja':'Activar sonido de caja')+'">'+(S.sonido!==false?ICO.volOn:ICO.volOff)+'</button><button type="button" class="mode-btn" onclick="CF.toggleModo()" title="Cambiar modo claro/oscuro" aria-label="Cambiar modo claro u oscuro">'+(isDarkActive()?ICO.sun:ICO.moon)+'</button><button type="button" class="lic-chip '+chipCls+'" onclick="CF.abrirLic()">'+chipTxt+'</button></div>'+
+      '<div class="head-right"><button type="button" class="mode-btn h-aj" onclick="CF.tab(\'ajustes\')" aria-label="Ajustes">'+ICO.ajustes+'</button>'+(chipCls==='ok'?'<a class="mode-btn h-ayuda" target="_blank" rel="noopener" href="'+ayudaUrl()+'" title="Ayuda por WhatsApp" aria-label="Ayuda por WhatsApp">'+ICO.ayuda+'</a>':'')+'<button type="button" class="mode-btn h-sync" onclick="CF.abrirSync()" title="Sincronizar Laptop y Teléfono" aria-label="Sincronizar Laptop y Teléfono">'+ICO.sync+'</button><button type="button" class="mode-btn opt" onclick="CF.toggleSonido()" title="Activar/apagar sonido de caja" aria-label="'+(S.sonido!==false?'Silenciar sonido de caja':'Activar sonido de caja')+'">'+(S.sonido!==false?ICO.volOn:ICO.volOff)+'</button><button type="button" class="mode-btn" onclick="CF.toggleModo()" title="Cambiar modo claro/oscuro" aria-label="Cambiar modo claro u oscuro">'+(isDarkActive()?ICO.sun:ICO.moon)+'</button><button type="button" class="lic-chip '+chipCls+'" onclick="CF.abrirLic()">'+chipTxt+'</button></div>'+
     '</header>'+
     '<div class="desk-head">'+
       '<div><h1 class="desk-title">'+(tab==='resumen'?'Hola, ':'')+tInfo[0]+'</h1><div class="desk-sub">'+tInfo[1]+'</div></div>'+
