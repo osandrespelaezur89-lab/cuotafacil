@@ -704,6 +704,7 @@ h2{font-size:12.5px;letter-spacing:.5px;margin:20px 2px 10px}
    v21: el aviso de respaldo ya no reaparece después de restaurar una copia
    v22: la app abre sin internet (necesita sw.js junto a esta página)
    v23: copia automática en la nube, opcional, con cuenta por negocio (Firebase)
+   v24: aviso en Inicio para activar la copia automática
    ========================================================================== */
 [data-letra="g"] #app{zoom:1.12}
 [data-letra="mg"] #app{zoom:1.25}
@@ -723,6 +724,11 @@ button.sw.on::after{left:23px}
 .sz{display:flex;gap:6px;flex-shrink:0}
 .sz button{width:40px;min-height:38px;padding:0;border-radius:10px;font-weight:800}
 .sz button.on{border-color:var(--acc);background:var(--soft,var(--okb));color:var(--acc)}
+.nube-av{border:1.5px solid var(--acc)}
+.nube-av.caida{border-color:var(--warn-bd)}
+.nube-av-t{display:flex;gap:12px;align-items:flex-start}
+.nube-av-t .sub{margin-top:2px;overflow-wrap:anywhere}
+.nube-av .actions{margin-top:12px}
 .kpi4{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .kpi4 .card{margin:0;padding:12px 14px;display:flex;flex-direction:column}
 .kpi4 > .card > span{font-size:12.5px;color:var(--sub);font-weight:600}
@@ -743,7 +749,7 @@ button.sw.on::after{left:23px}
 <script>
 (function(){
 var KEY='cuotafacil_v1';
-var APP_VERSION='v23';
+var APP_VERSION='v24';
 var LIC_SECRET='CF_SCZ_36DEC315E15C';
 var LIC_GRACIA=1;
 var METODOS=['Efectivo','QR','Transferencia'];
@@ -1640,6 +1646,21 @@ function nubeCard(){
   return h+'<div class="row-c"><div style="min-width:0;overflow-wrap:anywhere"><b>'+esc(N.email)+'</b><div class="sub" id="nube_est" role="status">'+nubeEstado()+'</div></div><span class="pill ok">'+ICO.check+' Activa</span></div>'+
     '<div class="actions"><button class="primary grow" onclick="CF.nubeCopiarYa()">Guardar copia ahora</button><button class="grow" onclick="CF.nubeAbrir(\'copias\')">Recuperar una copia</button></div>'+
     '<div class="actions" style="margin-top:4px"><button class="link" onclick="CF.nubeSalir()">Cerrar sesión</button><button class="link" style="color:var(--bad)" onclick="CF.nubeAbrir(\'borrar\')">Borrar mi cuenta y mis copias</button></div></div>';
+}
+/* Aviso de Inicio. “Ahora no” lo oculta 7 días en este equipo */
+var NUBE_AVISO='cuotafacil_nube_aviso';
+function nubeAvisoVisible(){
+  if(!nubeHay()||!S.socios.length||!can('ajustes'))return false;
+  if(N)return !!N.caida;
+  var h='';try{h=localStorage.getItem(NUBE_AVISO)||'';}catch(e){}
+  return !(RE_DATE.test(h)&&h>iso(T)&&h<=iso(addDays(T,7)));
+}
+function nubeAviso(){
+  if(!nubeAvisoVisible())return '';
+  var c=!!N;
+  return '<div class="card nube-av'+(c?' caida':'')+'"><div class="nube-av-t"><span class="ph-ic '+(c?'warn':'acc')+'">'+(c?ICO.alert:ICO.shield)+'</span><div><b>'+(c?'Tu copia automática está detenida':'Protege tus clientes y cobros')+'</b>'+
+    '<div class="sub">'+(c?'Vuelve a entrar con '+esc(N.email)+' para seguir guardando tus datos.':'Si pierdes o cambias de celular, los recuperas con tu correo. Se activa una sola vez.')+'</div></div></div>'+
+    '<div class="actions"><button class="primary grow" onclick="CF.nubeAbrir(\''+(c?'entrar':'crear')+'\')">'+(c?'Volver a entrar':'Activar copia automática')+'</button>'+(c?'':'<button onclick="CF.nubeAvisoLuego()">Ahora no</button>')+'</div></div>';
 }
 function nubeModalHtml(){
   var m=nubeModal,cab='<div class="overlay" onclick="if(event.target===this)CF.nubeCerrar()"><div class="sheet"><div class="sheet-handle"></div>';
@@ -2767,7 +2788,7 @@ function paraHoyHtml(){
   var pv=pagosPorVerificar();
   if(pv.length){var tp=round2(pv.reduce(function(a,x){return a+x.p.monto;},0));it.push({ic:ICO.lupa,c:'warn',t:pv.length+(pv.length===1?' pago QR/Transf. por verificar':' pagos QR/Transf. por verificar'),d:'Bs '+fmt(tp)+' · revisa tu banco',b:'<button class="soft sm" onclick="CF.abrirVerificar()">Revisar</button>'});}
   var bk=backupReminderInfo();
-  if(bk)it.push({ic:ICO.shield,c:'acc',t:'Respaldo semanal',d:bk.dias==null?'Aún no descargaste un respaldo':'Último hace '+bk.dias+' días',b:'<button class="soft sm" onclick="CF.descargarRespaldo()">Guardar</button><button class="ghost sm" onclick="CF.posponerRespaldo()" title="Recordar mañana" aria-label="Recordar mañana">✕</button>'});
+  if(bk&&!nubeAvisoVisible())it.push({ic:ICO.shield,c:'acc',t:'Respaldo semanal',d:bk.dias==null?'Aún no descargaste un respaldo':'Último hace '+bk.dias+' días',b:'<button class="soft sm" onclick="CF.descargarRespaldo()">Guardar</button><button class="ghost sm" onclick="CF.posponerRespaldo()" title="Recordar mañana" aria-label="Recordar mañana">✕</button>'});
   cumpleHoySocios().forEach(function(cs){
     var w=waCumpleLink(cs);
     it.push({ic:ICO.cake,c:'pink',t:'Cumple '+cs.nombre,d:'Envíale un saludo',b:w?'<a class="btn soft sm" target="_blank" rel="noopener" href="'+w+'">'+ICO.wa+' Felicitar</a>':'<button class="soft sm" onclick="CF.copiarCumple(\''+cs.id+'\')">'+ICO.copy+' Saludo</button>'});
@@ -2784,7 +2805,7 @@ function vResumen(){
   var donut=chartCobradoVsPendiente(stHoy);
   var totEst=Math.max(1,stHoy.nOk+stHoy.nPronto+stHoy.nVenc);
   var pOk=Math.round(stHoy.nOk*100/totEst),pPr=Math.round(stHoy.nPronto*100/totEst),pVe=Math.max(0,100-pOk-pPr);
-  var h=licBanner();
+  var h=licBanner()+nubeAviso();
 
   /* Resumen principal del mes */
   var pctPag=stHoy.total?Math.round(stHoy.pagadas*100/stHoy.total):0;
@@ -4824,6 +4845,7 @@ var CF={
       if(nubeModal==='copias')render();
     }).catch(function(e){if(nubeModal!=='copias')return;if(N&&N.caida){nubeModal='';render();toast(nubeMsg(e));return;}var x=$('nb_err');if(x)x.textContent=nubeMsg(e);});
   },
+  nubeAvisoLuego:function(){try{localStorage.setItem(NUBE_AVISO,iso(addDays(T,7)));}catch(e){}render();toast('Te lo recordamos en 7 días. También está en Ajustes.');},
   nubeCerrar:function(){nubeModal='';nubeLista=null;render();},
   nubeCrear:function(){nubeForm(function(){
     var c=nubeCampos();
